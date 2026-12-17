@@ -4,5 +4,6 @@
  */
 export function relativeHref(fromFolder: string, toPath: string): string {
   const depth = fromFolder.split('/').filter(Boolean).length;
-  return '../'.repeat(depth) + toPath;
+  // Spaces work as they are; these three would end the path or be decoded.
+  return '../'.repeat(depth) + toPath.replace(/[%#?]/g, encodeURIComponent);
 }

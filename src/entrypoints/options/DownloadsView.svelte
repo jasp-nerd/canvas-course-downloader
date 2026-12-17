@@ -72,8 +72,10 @@
         </select>
       </label>
       <p class="small">
-        {#if target.maxFiles === Infinity}
+        {#if !target.accepts.length}
           Only Markdown text: pages, assignments, quizzes and announcements. No slides or PDFs.
+        {:else if target.maxFiles === Infinity}
+          A {target.unit} in {target.tool} takes any number of files, so a course always fits in one.
         {:else}
           A {target.unit} in {target.tool} takes up to {target.maxFiles} files. A bigger course is split
           into {target.unit}s that each fit.

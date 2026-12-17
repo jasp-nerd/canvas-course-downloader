@@ -1,6 +1,8 @@
 // Turning Canvas page HTML into standalone documents that work offline.
+import { inlineEquations } from './equations';
 import { relativeHref } from './paths';
 import { sanitizeHtml, sanitizeToFragment, serializeFragment } from './sanitize';
+import { toolEmbed } from './tools';
 
 /**
  * Removes the empty markup Canvas's editor leaves behind without merging words:
@@ -9,7 +11,7 @@ import { sanitizeHtml, sanitizeToFragment, serializeFragment } from './sanitize'
  */
 export function cleanCanvasHtml(html: string | null | undefined): string {
   if (!html) return '';
-  const root = sanitizeToFragment(html);
+  const root = sanitizeToFragment(inlineEquations(html));
   for (const p of root.querySelectorAll('p')) {
     if (!p.textContent?.trim() && !p.querySelector('img, br, hr, svg, video, iframe')) p.remove();
   }
@@ -18,7 +20,10 @@ export function cleanCanvasHtml(html: string | null | undefined): string {
       span.replaceWith(document.createTextNode(span.textContent ?? ''));
     }
   }
+  // "Links to an external site.": hidden in Canvas, but plain text without its styles.
+  for (const hint of root.querySelectorAll('a .screenreader-only')) hint.remove();
   rewriteYouTubeEmbeds(root);
+  linkToolEmbeds(root);
   neutralizeCanvasPlaceholders(root);
   return serializeFragment(root);
 }
@@ -46,6 +51,26 @@ function rewriteYouTubeEmbeds(root: DocumentFragment) {
     link.append(img);
     wrap.append(link);
     iframe.replaceWith(wrap);
+  }
+}
+
+const NOT_IN_COPY = 'not part of this copy)';
+
+/** A tool's frame stays empty outside Canvas: say what was there, and link to it. */
+function linkToolEmbeds(root: DocumentFragment) {
+  for (const iframe of root.querySelectorAll('iframe[src]')) {
+    const embed = toolEmbed(iframe);
+    if (!embed) continue;
+    const note = document.createElement('p');
+    const link = document.createElement('a');
+    link.href = embed.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = embed.title;
+    const where = document.createElement('em');
+    where.textContent = ` (in ${embed.tool}, ${NOT_IN_COPY}`;
+    note.append(link, where);
+    iframe.replaceWith(note);
   }
 }
 
@@ -77,11 +102,12 @@ function neutralizeCanvasPlaceholders(root: DocumentFragment) {
 
 /**
  * Canvas media iframes rewritten to a downloaded local file become real
- * <video>/<audio> elements; remote embeds (Studio, Panopto) are left alone.
+ * <video>/<audio> elements; other frames (websites) are left alone.
  */
 export function convertLocalMediaEmbeds(html: string): string {
-  if (!/<iframe/i.test(html)) return html;
+  if (!/<iframe/i.test(html) && !html.includes(NOT_IN_COPY)) return html;
   const root = sanitizeToFragment(html);
+  showSavedRecordings(root);
   for (const iframe of root.querySelectorAll('iframe[src]')) {
     const src = iframe.getAttribute('src') ?? '';
     if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/')) continue;
@@ -104,6 +130,53 @@ export function convertLocalMediaEmbeds(html: string): string {
   return serializeFragment(root);
 }
 
+/** A tool's recording that was saved after all: a frame again, for its video. */
+function showSavedRecordings(root: DocumentFragment) {
+  for (const where of root.querySelectorAll('p > a + em')) {
+    const link = where.previousElementSibling!;
+    const href = link.getAttribute('href') ?? '';
+    if (!where.textContent?.endsWith(NOT_IN_COPY) || !/^(?![a-z]+:|\/).*\.mp4$/i.test(href))
+      continue;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('src', href);
+    frame.setAttribute('title', link.textContent ?? '');
+    where.parentElement!.replaceWith(frame);
+  }
+}
+
+/** Puts a link to what's said in it next to every video that has a transcript. */
+export function linkTranscripts(
+  html: string,
+  transcripts: Map<string, string>,
+  /** The document's own path: a transcript doesn't link to itself. */
+  from: string,
+): string {
+  if (!transcripts.size) return html;
+  const root = sanitizeToFragment(html);
+  let found = false;
+  for (const el of root.querySelectorAll('a[href], iframe[src]')) {
+    const address = el.getAttribute('href') ?? el.getAttribute('src')!;
+    const path =
+      transcripts.get(address) ?? transcripts.get(address.split(/[?#]/)[0]!.replace(/\/$/, ''));
+    if (!path || path === from) continue;
+    found = true;
+    const link = document.createElement('a');
+    link.href = relativeHref(from.slice(0, from.lastIndexOf('/') + 1), path);
+    link.textContent = "What's said in this video";
+    const shown =
+      el.tagName === 'IFRAME' || el.nextElementSibling?.textContent?.endsWith(NOT_IN_COPY);
+    if (shown) {
+      const line = document.createElement('p');
+      line.append(link);
+      (el.closest('p') ?? el).after(line);
+    } else {
+      link.textContent = "what's said in it";
+      el.after(' (', link, ')');
+    }
+  }
+  return found ? serializeFragment(root) : html;
+}
+
 /**
  * Points links to Canvas items that were exported at their local copies.
  * `localPaths` maps Canvas URLs (or `/files/<id>`, or `media:<id>`) to paths
@@ -118,11 +191,15 @@ export function rewriteCanvasLinks(
   return html.replace(/(href|src)="([^"]+)"/gi, (match, attr: string, url: string) => {
     const bare = url.split(/[?#]/)[0]!.replace(/\/$/, '');
     const fileUrl = /^(.*\/files\/\d+)(?:\/.*)?$/.exec(bare)?.[1];
+    // A picture pasted into a post is in the poster's own files: same id, other address.
+    const owned = /^(https?:\/\/[^/]+)\/(?:users|groups|courses)\/\d+(\/files\/\d+)/.exec(bare);
     const mediaId = /[?&]entryId=([^&#]+)/.exec(url)?.[1];
     const target =
       localPaths.get(url) ??
+      localPaths.get(url.replace(/&amp;/g, '&')) ??
       localPaths.get(bare) ??
       (fileUrl && localPaths.get(fileUrl)) ??
+      (owned && localPaths.get(owned[1]! + owned[2]!)) ??
       (mediaId && localPaths.get(`media:${decodeURIComponent(mediaId)}`));
     return target ? `${attr}="${relativeHref(fromFolder, target)}"` : match;
   });

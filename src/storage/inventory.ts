@@ -9,12 +9,14 @@ export interface SavedFile {
   size: number;
   /** Canvas modified_at (content changes), else updated_at. */
   modifiedAt: string;
+  /** It went into a ZIP, so it isn't in the course's folder. Left out before 3.0.2. */
+  zip?: true;
 }
 
 export interface CourseInventory {
   courseName: string;
   savedAt: number;
-  /** By Canvas file id. */
+  /** By Canvas file id, or "media-<id>" and "recording-<id>" for videos that aren't files in Canvas. */
   files: Record<string, SavedFile>;
 }
 

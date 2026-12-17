@@ -2,12 +2,15 @@
 // state for the Export tab to show.
 import { browser } from 'wxt/browser';
 import { CanvasError, createCanvasClient } from '../canvas/client';
+import { createNewQuizReader } from '../canvas/new-quizzes';
 import { exportOptionsFrom } from '../engine/options';
 import { planCourseExport } from '../engine/plan';
 import { runExport, type RunProgress, type RunResult } from '../engine/run';
 import { sanitizeFilename } from '../export/filenames';
 import { AI_TARGETS, packContents, type AiTargetId } from '../export/study-pack';
 import { requestCoursePackage } from './course-package';
+import { createTranscripts } from './transcripts';
+import { toolVisitor, withToolFiles } from './visit-tool';
 import { downloadBlob, downloadsSink } from '../sinks/downloads';
 import { folderSink, openFile } from '../sinks/folder';
 import { loadSaveFolder } from '../storage/folder';
@@ -16,7 +19,7 @@ import { blobCollector, zipSink } from '../sinks/zip';
 import { loadInventory, loadLegacyRecords, saveInventory } from '../storage/inventory';
 import { markExported } from './updates';
 import { loadSettings, type Settings } from '../storage/settings';
-import type { ExportPlan, PlannedFile } from '../engine/types';
+import type { ExportPlan, FoundIn, NotCaptured, PlannedFile } from '../engine/types';
 import { countKinds, folderOf, kindOf, settleKinds, shortPath, type KindCount } from './receipt';
 
 /** How a run saves its courses, the same for each of them. */
@@ -55,7 +58,8 @@ export interface CourseState {
   done: number;
   failed: number;
   outcome?: RunResult['outcome'];
-  failures: SinkFailure[];
+  /** Files that couldn't be saved, with the Canvas page they were on when they came from course text. */
+  failures: (SinkFailure & { foundIn?: FoundIn })[];
   /** Where the export went, e.g. "Canvas/Linear Algebra.zip". */
   savedAs?: string;
   /** Files left out because they were saved before and haven't changed. */
@@ -96,10 +100,16 @@ export interface CourseState {
   studentWork?: ExportPlan['studentWork'];
   /** Linked files Canvas wouldn't give us; the overview lists them. */
   notCaptured: number;
+  /** Those files by name. */
+  missing?: NotCaptured[];
   /** Files the user's settings left out (videos, the size limit). */
   filteredOut: number;
   /** In a study pack: the files the tool doesn't take, and the modules it holds. */
   pack?: { leftOut: string[]; modules: string[] };
+  /** The recording whose words are being written down now, before files are saved. */
+  writing?: { name: string; number: number; of: number; percent: number };
+  /** Transcripts the extension wrote itself. */
+  transcripts?: number;
   /** Canvas's own course package (.imscc), when a teacher asked for it. */
   coursePackage?: CoursePackageState;
 }
@@ -174,13 +184,17 @@ export async function exportCourses(input: {
   courseIds: string[];
   /** Only files that are new or changed since the last export, whatever the setting says. */
   onlyNew?: boolean;
+  /** Started by itself: nothing may open on the user's screen. */
+  quiet?: boolean;
   /**
    * Asks the user to allow writing to their chosen folder again (browsers
    * require a click for that). Resolves false when they don't, or can't
    * because nobody is looking (automatic exports).
    */
   allowFolder?: (folder: FileSystemDirectoryHandle) => Promise<boolean>;
-  /** Canvas's security token from the page, when a teacher turned on the course package. */
+  /** Aborted when the user doesn't want to wait for transcripts; the download goes on. */
+  skipTranscripts?: AbortSignal;
+  /** Canvas's security token from the page, for New Quizzes and the course package. */
   csrfToken?: string;
   signal: AbortSignal;
   onChange: (courses: CourseState[]) => void;
@@ -275,16 +289,25 @@ export async function exportCourses(input: {
     }
   }
 
+  // Study packs are for tools that read, so they always get what's said in videos.
+  const transcripts =
+    studyPack || settings.transcripts
+      ? createTranscripts(input.signal, input.skipTranscripts)
+      : undefined;
+
   for (const course of courses) {
     if (input.signal.aborted) break;
-    const canvas = createCanvasClient({
-      origin: input.origin,
-      signal: input.signal,
-      onThrottle: () =>
-        update(course, {
-          message: 'Canvas asked us to slow down. Continuing more slowly; nothing is lost.',
-        }),
-    });
+    const canvas = withToolFiles(
+      createCanvasClient({
+        origin: input.origin,
+        signal: input.signal,
+        onThrottle: () =>
+          update(course, {
+            message: 'Canvas asked us to slow down. Continuing more slowly; nothing is lost.',
+          }),
+      }),
+      input.signal,
+    );
     try {
       update(course, {
         phase: 'planning',
@@ -298,14 +321,54 @@ export async function exportCourses(input: {
       const date = today();
       let plan: ExportPlan = await planCourseExport({
         canvas,
+        ...(input.csrfToken
+          ? {
+              newQuizzes: createNewQuizReader({
+                canvas,
+                origin: input.origin,
+                csrfToken: input.csrfToken,
+                signal: input.signal,
+              }),
+            }
+          : {}),
         origin: input.origin,
         courseId: course.id,
         options,
         ...(onlyNew
-          ? { onlyNew: { files: inventory?.files ?? {}, legacy, savedAt: inventory?.savedAt ?? 0 } }
+          ? {
+              onlyNew: {
+                files: inventory?.files ?? {},
+                legacy,
+                savedAt: inventory?.savedAt ?? 0,
+                inPlace: !settings.zipMode,
+              },
+            }
           : {}),
         ...(studyPack ? { studyPack } : {}),
+        ...(input.quiet ? {} : { visitTool: toolVisitor(input.signal) }),
         ...(settings.profile === 'agents' ? { agents: true } : {}),
+        ...(transcripts
+          ? {
+              transcribe: async (file, { course: courseName, ...place }) => {
+                const name = file.name;
+                update(course, {
+                  name: courseName,
+                  named: true,
+                  writing: { name, ...place, percent: 0 },
+                });
+                const transcript = await transcripts.write(canvas, file, (done) => {
+                  const percent = Math.floor(done * 100);
+                  if (percent !== course.writing?.percent)
+                    update(course, { writing: { name, ...place, percent } });
+                });
+                update(course, {
+                  writing: undefined,
+                  transcripts: (course.transcripts ?? 0) + (transcript ? 1 : 0),
+                });
+                return transcript;
+              },
+            }
+          : {}),
         onProgress: (message) => update(course, { message }),
       });
       if (!settings.zipMode) {
@@ -353,6 +416,7 @@ export async function exportCourses(input: {
         ...(overview ? { overview } : {}),
         studentWork: plan.studentWork,
         notCaptured: plan.notCaptured.length,
+        missing: plan.notCaptured,
         filteredOut: plan.filteredOut,
         ...(studyPack
           ? {
@@ -384,6 +448,8 @@ export async function exportCourses(input: {
         });
       };
       let result: RunResult;
+      // Videos that were fetched for their transcript aren't fetched again.
+      const reader = transcripts?.reuse(canvas) ?? canvas;
       const exportName = studyPack
         ? `${plan.courseName} - AI study pack`
         : `${plan.courseName}${onlyNew ? ` (update ${date})` : ''}`;
@@ -402,7 +468,7 @@ export async function exportCourses(input: {
           settings.conflictAction,
         );
         result = await runExport(plan, {
-          canvas,
+          canvas: reader,
           sink: zipSink(stream),
           signal: input.signal,
           onProgress,
@@ -410,12 +476,12 @@ export async function exportCourses(input: {
         update(course, { savedAs: `${saveFolder.name}/${prefix}${name}` });
       } else if (saveFolder) {
         const sink = folderSink(saveFolder, folderConflicts, courseFolder);
-        result = await runExport(plan, { canvas, sink, signal: input.signal, onProgress });
+        result = await runExport(plan, { canvas: reader, sink, signal: input.signal, onProgress });
         update(course, { savedAs: `${saveFolder.name}/${courseFolder}` });
       } else if (settings.zipMode) {
         const collector = blobCollector();
         result = await runExport(plan, {
-          canvas,
+          canvas: reader,
           sink: zipSink(collector.stream),
           signal: input.signal,
           onProgress,
@@ -456,7 +522,7 @@ export async function exportCourses(input: {
             if (!shown || showRank(path) < showRank(shown.path)) shown = { path, id };
           },
         });
-        result = await runExport(plan, { canvas, sink, signal: input.signal, onProgress });
+        result = await runExport(plan, { canvas: reader, sink, signal: input.signal, onProgress });
         const [item] = shown ? await browser.downloads.search({ id: shown.id }) : [];
         const fullPath = shown && item?.filename ? folderOf(item.filename, shown.path) : undefined;
         update(course, {
@@ -480,6 +546,7 @@ export async function exportCourses(input: {
             path: f.path,
             size: f.source.size,
             modifiedAt: f.source.modifiedAt,
+            ...(settings.zipMode ? { zip: true as const } : {}),
           };
         }
         await saveInventory(input.origin, course.id, {
@@ -493,7 +560,12 @@ export async function exportCourses(input: {
       update(course, {
         phase: 'finished',
         outcome: result.outcome,
-        failures: result.failed,
+        failures: result.failed.map((f) => {
+          const source = byPath.get(f.path)?.source;
+          return source?.kind === 'remote' && source.foundIn
+            ? { ...f, foundIn: source.foundIn }
+            : f;
+        }),
         ...(course.whatsNew
           ? { whatsNew: course.whatsNew.filter((t) => !failedPaths.has(t.path)) }
           : {}),
@@ -528,7 +600,10 @@ export async function exportCourses(input: {
         current: undefined,
         finishedAt: Date.now(),
       });
+    } finally {
+      transcripts?.forget();
     }
   }
+  transcripts?.close();
   return courses;
 }

@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** November 2026 (version 3.0)
+**Last updated:** December 2026 (version 3.0.2)
 
 ## Overview
 
@@ -13,11 +13,14 @@ Canvas Course Downloader is a free, open-source browser extension. This policy e
 ## How the extension works
 
 - The extension runs entirely in your browser.
-- It talks **only** to the Canvas site you are logged into (and Canvas's own file server for the files themselves), using your existing browser session. It never asks for your password or an access token.
+- It talks to the Canvas site you are logged into (and Canvas's own file server for the files themselves), using your existing browser session. It never asks for your password or an access token.
+- If a course you download uses New Quizzes, Canvas's newer quiz tool, the extension asks Canvas for the pass its own quiz page uses, and reads your results (or, if you teach, the questions) from Instructure's quiz servers with it. The pass works for a short time, is kept only in memory, and is sent nowhere else.
+- If a course you download links to a reading list (Talis, Leganto, Keylinks) or a lecture recording (Panopto, Canvas Studio, Kaltura, YuJa, Echo360, Zoom, Vimeo), the extension opens that list or recording in a background tab, the same way as when you click it in Canvas, reads the list, captions or video, and closes the tab again. That site sees what it sees when you open it yourself: that you, if you're signed in there, opened it. Videos are fetched the way that site's own player gets them: by its page, or from the server where it keeps them, without cookies. The same goes for captions. This only happens during a download you start, never in automatic ones. Turn off "Pages" in the settings and no reading lists are opened; turn off "Linked files and videos" and no recordings are.
+- Transcripts for videos without captions are made on your own computer by a small speech model that comes with the extension. No sound, video or text leaves your computer for this.
 - Exports run in a browser tab the extension opens, and are saved to your Downloads folder or to a folder you choose.
 - If you have downloaded a course before, while Canvas is open in a visible tab the extension asks that same Canvas site, at most every 15 minutes, whether the course has new files, announcements or changed pages, so it can show what's new on your dashboard. This request goes only to Canvas.
 - To show how many stars the project has on GitHub, the extension asks GitHub's public API for that one number, at most once a day, without cookies. Nothing about you or your courses is sent; GitHub sees only that someone asked, like any visit to a web page.
-- If you teach a course and turn on "Also save Canvas's course package" (off by default), the extension asks your Canvas to build the course's own export file (.imscc) and downloads it. This is the only time it asks Canvas to create anything. Canvas lists that export under the course's Settings › Export Course Content, where your co-teachers can see it, and keeps it for 30 days. The security token Canvas puts in the page is used for that one request, kept only in memory, and never stored or sent anywhere else.
+- If you teach a course and turn on "Also save Canvas's course package" (off by default), the extension asks your Canvas to build the course's own export file (.imscc) and downloads it. This is the only time it asks Canvas to create anything. Canvas lists that export under the course's Settings › Export Course Content, where your co-teachers can see it, and keeps it for 30 days. The security token Canvas puts in the page is used for that request and for the New Quizzes pass, kept only in memory, and never stored or sent anywhere but your Canvas.
 - "Download new files automatically" is off unless you turn it on in the settings.
 
 ## What is stored on your computer
@@ -44,14 +47,14 @@ After some successful downloads, the extension may show a small card asking how 
 | `downloads` | To save course files to your computer |
 | `notifications` | To tell you when an automatic download of new files has finished |
 | `storage` | To keep the settings and lists described above |
-| Content script (`https://*/*`) | Canvas can run on any domain (`canvas.university.edu`), so the script loads on HTTPS pages to recognize Canvas. On other sites it stops immediately and does nothing |
+| Content script (`https://*/*`) | Canvas can run on any domain (`canvas.university.edu`), so the script loads on HTTPS pages to recognize Canvas. On the reading list and recording sites named above it waits for a download to ask for something. On all other sites it stops immediately and does nothing |
 | Host permission (`*://*.instructure.com/*`) | Access to Canvas sites hosted by Instructure, for exports |
 | `declarativeNetRequest` | Adds one header to responses from Canvas's file server (`canvas-user-content.com`) so files from there can be put into a ZIP |
 | Optional: `*://*.canvas-user-content.com/*` | Only asked for when you click "Allow access" in the settings, for schools that serve submitted files from that server |
 
 ## Third-party services
 
-The extension does not send data to any third-party service. The links described above open third-party websites only when you click them.
+The extension does not send data about you or your courses to any third-party service. It only reads the reading lists and recordings your course links to, as described above. The links described above open third-party websites only when you click them.
 
 ## Open source
 

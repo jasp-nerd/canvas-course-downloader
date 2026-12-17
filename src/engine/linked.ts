@@ -8,6 +8,8 @@ import {
   type MediaRef,
   type MediaSource,
 } from '../export/media';
+import { toolEmbed } from '../export/tools';
+import { recordingAt } from '../tools/read-recording';
 import {
   addCanvasFile,
   addText,
@@ -16,7 +18,8 @@ import {
   type CanvasFile,
   type CourseExport,
 } from './context';
-import type { RemoteEntry } from './types';
+import { isUnnamedTool } from './tool-links';
+import type { FoundIn, RemoteEntry } from './types';
 
 const FILE_LINKS =
   'a[href*="/files/"], img[src*="/files/"], iframe[src*="/files/"], source[src*="/files/"], video[src*="/files/"], audio[src*="/files/"], embed[src*="/files/"]';
@@ -44,7 +47,7 @@ function rethrowFatal(error: unknown) {
 export async function extractLinkedFiles(
   ctx: CourseExport,
   html: string,
-  source: string,
+  source: FoundIn,
 ): Promise<void> {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   for (const link of doc.querySelectorAll(FILE_LINKS)) {
@@ -71,7 +74,8 @@ export async function extractLinkedFiles(
     const report = (status: string) => {
       ctx.inaccessibleFileIds.add(id);
       noteNotCaptured(ctx, {
-        source,
+        source: source.label,
+        page: source.url,
         text: link.textContent ?? '',
         url: ref,
         status,
@@ -93,13 +97,34 @@ export async function extractLinkedFiles(
       continue;
     }
     const name = data.display_name || (link.textContent ?? '').trim() || `file_${id}`;
-    addCanvasFile(
-      ctx,
-      { ...data, id: String(data.id ?? id) },
-      'Extracted_Files/',
-      name,
-      sourceCourseId ? { sourceCourseId } : {},
-    );
+    addCanvasFile(ctx, { ...data, id: String(data.id ?? id) }, 'Extracted_Files/', name, {
+      foundIn: source,
+      ...(sourceCourseId ? { sourceCourseId } : {}),
+    });
+  }
+
+  const noteRecording = (link: string, name: string) => {
+    const url = URL.canParse(link, ctx.origin) ? new URL(link, ctx.origin).href : '';
+    const found = { name, links: [link, url], page: source.url, label: source.label };
+    if (url && recordingAt(url)) ctx.recordings.push({ ...found, launch: url });
+    else if (isUnnamedTool(url, ctx.origin)) ctx.unnamedTools.push({ ...found, url });
+  };
+  for (const link of doc.querySelectorAll('a[href]'))
+    noteRecording(link.getAttribute('href')!, (link.textContent ?? '').trim());
+
+  for (const iframe of doc.querySelectorAll('iframe[src]')) {
+    const embed = toolEmbed(iframe);
+    noteRecording(iframe.getAttribute('src')!, embed?.title ?? '');
+    if (!embed) continue;
+    const url = new URL(embed.url, ctx.origin).href;
+    if (ctx.notCaptured.some((n) => n.url === url && n.page === source.url)) continue;
+    noteNotCaptured(ctx, {
+      source: source.label,
+      page: source.url,
+      text: embed.title,
+      url,
+      status: 'other-tool',
+    });
   }
 
   for (const ref of extractMediaRefs(html)) await resolveMedia(ctx, ref, source, 'Media/');
@@ -123,7 +148,7 @@ interface MediaInfo {
 export async function resolveMedia(
   ctx: CourseExport,
   ref: MediaRef,
-  source: string,
+  source: FoundIn,
   folder: string,
   prefix = '',
 ): Promise<RemoteEntry | null> {
@@ -137,7 +162,7 @@ export async function resolveMedia(
 async function resolveMediaUncached(
   ctx: CourseExport,
   ref: MediaRef,
-  source: string,
+  source: FoundIn,
   folder: string,
   prefix: string,
 ): Promise<RemoteEntry | null> {
@@ -148,7 +173,13 @@ async function resolveMediaUncached(
   const infoUrl = `${ctx.origin}${infoPath}`;
   const label = ref.title || `media ${ref.id}`;
   const report = (text: string, status: string) =>
-    noteNotCaptured(ctx, { source, text, url: ref.ref || infoUrl, status });
+    noteNotCaptured(ctx, {
+      source: source.label,
+      page: source.url,
+      text,
+      url: ref.ref || infoUrl,
+      status,
+    });
 
   let info: MediaInfo;
   try {
@@ -202,7 +233,12 @@ async function resolveMediaUncached(
     }
     let url: string;
     try {
-      url = new URL(best.url || best.src || '', ctx.origin).href;
+      const media = new URL(best.url || best.src || '', ctx.origin);
+      // What opened the video's details opens the video too; Canvas leaves it out of the link.
+      if (media.origin === ctx.origin)
+        for (const [key, value] of Object.entries(ref.params))
+          if (!media.searchParams.has(key)) media.searchParams.set(key, value);
+      url = media.href;
     } catch {
       report(info.title || label, 'bad-media-url');
       return null;
@@ -216,7 +252,9 @@ async function resolveMediaUncached(
       size: 0,
       contentType: best.content_type || (info.media_type === 'audio' ? 'audio/mp4' : 'video/mp4'),
       modifiedAt: '',
+      ...(mediaId ? { canvasId: `media-${mediaId}` } : {}),
       mediaKeys: keys,
+      foundIn: source,
     };
     ctx.entries.push(entry);
   }
@@ -229,9 +267,7 @@ async function resolveMediaUncached(
     try {
       const tracks = await ctx.canvas.get<{ content?: string; locale?: string; kind?: string }[]>(
         tracksPath,
-        {
-          'include[]': 'content',
-        },
+        { ...ref.params, 'include[]': 'content' },
       );
       const stem = entry.name.replace(/\.[a-z0-9]+$/i, '');
       for (const t of Array.isArray(tracks) ? tracks : []) {

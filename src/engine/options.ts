@@ -31,3 +31,18 @@ export function exportOptionsFrom(stored: StoredSettings, extensionVersion: stri
     extensionVersion,
   };
 }
+
+const VIDEO_FILE = /\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v)$/i;
+
+/** Whether the user's settings let a file through: videos can be left out, and big files. */
+export function keepsFile(
+  options: Pick<ExportOptions, 'excludeVideos' | 'maxFileSizeMB'>,
+  file: { name: string; contentType: string; size: number },
+): boolean {
+  if (
+    options.excludeVideos &&
+    (VIDEO_FILE.test(file.name) || file.contentType.startsWith('video/'))
+  )
+    return false;
+  return !options.maxFileSizeMB || file.size <= options.maxFileSizeMB * 1024 * 1024;
+}

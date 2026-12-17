@@ -3,12 +3,17 @@
 import { browser } from 'wxt/browser';
 import { CanvasError, type CanvasClient } from '../canvas/client';
 import type { CanvasFile } from '../engine/context';
+import { exportOptionsFrom, keepsFile } from '../engine/options';
+import type { ExportOptions } from '../engine/types';
 import { fileChanged, savedCourses, type CourseInventory } from '../storage/inventory';
+import { loadSettings } from '../storage/settings';
 
 /** How often Canvas is asked; pages in between read the last answer from storage. */
 export const CHECK_EVERY_MS = 15 * 60 * 1000;
 /** After the note is hidden, it stays away at least this long, whatever comes in. */
 const QUIET_AFTER_DISMISS_MS = 24 * 60 * 60 * 1000;
+/** What an automatic download couldn't save is tried again after this, or with the next new thing. */
+const RETRY_AUTO_MS = 24 * 60 * 60 * 1000;
 /** Names kept per course: enough for the note, which says "and 12 more" for the rest. */
 const MAX_ITEMS = 50;
 
@@ -42,8 +47,9 @@ export interface UpdateCheck {
   dismissedAt?: number;
   /** The items the note listed when it was hidden: they don't bring it back. */
   dismissed?: string[];
-  /** Set when these results started an automatic download, so it starts only once. */
+  /** When an automatic download last started, and the items it was for. */
   autoStartedAt?: number;
+  autoTried?: string[];
 }
 
 /** Where the results for one Canvas are kept, in storage.local. */
@@ -98,14 +104,25 @@ export async function checkForUpdates(
   if (previous && now - previous.checkedAt < CHECK_EVERY_MS) return previous;
   const saved = await savedCourses(origin);
   if (saved.length === 0) return null;
+  // What the settings leave out of a download isn't news: it would stay "new" forever.
+  const options = exportOptionsFrom(await loadSettings(), '');
   const courses: CourseUpdate[] = [];
   for (const course of saved) {
     try {
+      const listed = options.contentTypes.files
+        ? await canvas.list<CanvasFile>(`/courses/${course.courseId}/files`)
+        : [];
       const files = newFiles(
         course,
-        await canvas.list<CanvasFile>(`/courses/${course.courseId}/files`),
+        listed.filter((f) =>
+          keepsFile(options, {
+            name: f.display_name || f.filename || '',
+            contentType: f['content-type'] ?? '',
+            size: f.size ?? 0,
+          }),
+        ),
       );
-      const { items, ...counts } = await changedSince(canvas, course.courseId, course.savedAt);
+      const { items, ...counts } = await changedSince(canvas, course, options.contentTypes);
       const all = [...files, ...items].slice(0, MAX_ITEMS);
       courses.push({
         courseId: course.courseId,
@@ -127,6 +144,12 @@ export async function checkForUpdates(
     courses,
     ...(previous?.dismissedAt ? { dismissedAt: previous.dismissedAt } : {}),
     ...(dismissed?.length ? { dismissed } : {}),
+    ...(previous?.autoStartedAt
+      ? {
+          autoStartedAt: previous.autoStartedAt,
+          autoTried: (previous.autoTried ?? []).filter((k) => present.has(k)),
+        }
+      : {}),
   };
   await saveUpdateCheck(origin, check);
   return check;
@@ -161,13 +184,14 @@ const text = (value: unknown) =>
  */
 async function changedSince(
   canvas: CanvasClient,
-  courseId: string,
-  savedAt: number,
+  { courseId, savedAt }: { courseId: string; savedAt: number },
+  wanted: ExportOptions['contentTypes'],
 ): Promise<Pick<CourseUpdate, 'newAnnouncements' | 'changedDocuments'> & { items: UpdateItem[] }> {
   const counts: Pick<CourseUpdate, 'newAnnouncements' | 'changedDocuments'> = {};
   const items: UpdateItem[] = [];
   if (!savedAt) return { ...counts, items };
   for (const [count, kind, path, date, params] of RECENT) {
+    if (!wanted[`${kind}s`]) continue;
     let found: Record<string, unknown>[];
     try {
       found = await canvas.get(`/courses/${courseId}/${path}`, { per_page: '50', ...params });
@@ -263,6 +287,30 @@ export function pendingUpdates(check: UpdateCheck | null, now = Date.now()): Cou
   const unseen = withNews.some((c) => (c.items ?? []).some((i) => !hidden.has(i.key)));
   return unseen ? withNews : [];
 }
+
+/**
+ * Courses an automatic download should get now. Not again for something it
+ * already tried: a file Canvas lists but refuses to hand over stays new, and
+ * would start a download at every check. Hiding the note doesn't matter here.
+ */
+export function autoDownloads(check: UpdateCheck | null, now = Date.now()): CourseUpdate[] {
+  const due = check?.courses.filter((c) => newItems(c) > 0) ?? [];
+  if (!check?.autoStartedAt || now - check.autoStartedAt >= RETRY_AUTO_MS) return due;
+  const tried = new Set(check.autoTried ?? []);
+  return due.some((c) => (c.items ?? []).some((i) => !tried.has(i.key))) ? due : [];
+}
+
+/** Remembers what an automatic download is for, before it starts. */
+export const startedAuto = (check: UpdateCheck, now = Date.now()): UpdateCheck => ({
+  ...check,
+  autoStartedAt: now,
+  autoTried: [
+    ...new Set([
+      ...(check.autoTried ?? []),
+      ...check.courses.flatMap((c) => (c.items ?? []).map((i) => i.key)),
+    ]),
+  ],
+});
 
 const KIND_WORDS: Record<UpdateItem['kind'], [one: string, many: string]> = {
   file: ['file', 'files'],

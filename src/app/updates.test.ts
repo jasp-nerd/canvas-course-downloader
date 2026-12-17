@@ -3,6 +3,7 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { CanvasError, type CanvasClient } from '../canvas/client';
 import { saveInventory } from '../storage/inventory';
 import {
+  autoDownloads,
   checkForUpdates,
   countNew,
   dismissUpdates,
@@ -13,6 +14,7 @@ import {
   noteTitle,
   pendingUpdates,
   saveUpdateCheck,
+  startedAuto,
   type UpdateCheck,
 } from './updates';
 
@@ -243,5 +245,28 @@ describe('how what is new reads', () => {
     const counted = { courseId: '1', courseName: 'Statistics', newFiles: 2 };
     expect(noteTitle([counted])).toBe('2 new files in Statistics');
     expect(notePreview([counted])).toBe('Statistics (2)');
+  });
+});
+
+describe('automatic downloads', () => {
+  const file = (id: number, size = 5) => ({ id, url: 'u', size, display_name: `${id}.mp4` });
+  const check = async (files: object[], now: number) =>
+    (await checkForUpdates(fakeCanvas(files).canvas, ORIGIN, now))!;
+
+  it('leaves out what the settings skip', async () => {
+    await saveInventory(ORIGIN, '101', inventory);
+    await fakeBrowser.storage.sync.set({ excludeVideos: true });
+    expect(autoDownloads(await check([file(2)], NOW), NOW)).toEqual([]);
+  });
+
+  it("doesn't start again for a file it couldn't save, until something else is new or a day later", async () => {
+    await saveInventory(ORIGIN, '101', inventory);
+    const first = await check([file(2)], NOW);
+    expect(autoDownloads(first, NOW)).toHaveLength(1);
+    await saveUpdateCheck(ORIGIN, startedAuto(first, NOW));
+    const at = (minutes: number) => NOW + minutes * MINUTE;
+    expect(autoDownloads(await check([file(2)], at(15)), at(15))).toEqual([]);
+    expect(autoDownloads(await check([file(2), file(3)], at(30)), at(30))).toHaveLength(1);
+    expect(autoDownloads(await check([file(2)], NOW + 25 * HOUR), NOW + 25 * HOUR)).toHaveLength(1);
   });
 });

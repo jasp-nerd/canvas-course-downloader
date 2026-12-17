@@ -8,6 +8,24 @@ interface ZipInput {
 }
 
 /**
+ * The stream's chunks one by one. client-zip would iterate the stream itself, but
+ * Chrome only made streams iterable in 124: before that every ZIP failed with
+ * "... is not a function", and old laptops and school computers do run older versions.
+ */
+async function* chunksOf<T>(stream: ReadableStream<T>): AsyncGenerator<T, void> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
  * A streaming ZIP written to `destination` (a file on disk, or a collector for a
  * Blob). Nothing is buffered between the runner and client-zip, so a write
  * resolves only when the archive takes the entry: the runner can't run ahead
@@ -20,7 +38,7 @@ export function zipSink(destination: WritableStream<Uint8Array>): FileSink {
     { highWaterMark: 0 },
   );
   const writer = entries.writable.getWriter();
-  const done = makeZip(entries.readable, { buffersAreUTF8: true }).pipeTo(destination);
+  const done = makeZip(chunksOf(entries.readable), { buffersAreUTF8: true }).pipeTo(destination);
 
   return {
     ordered: true,
@@ -36,17 +54,34 @@ export function zipSink(destination: WritableStream<Uint8Array>): FileSink {
   };
 }
 
-/** A WritableStream that keeps everything in memory and hands back one Blob. */
+const PART_BYTES = 32 * 1024 * 1024;
+
+/** A WritableStream that collects everything and hands back one Blob. */
 export function blobCollector(type = 'application/zip'): {
   stream: WritableStream<Uint8Array>;
   blob: Promise<Blob>;
 } {
-  const chunks: Uint8Array[] = [];
+  const parts: Blob[] = [];
+  let chunks: Uint8Array[] = [];
+  let bytes = 0;
+  // Browsers keep big Blobs on disk, but loose chunks in memory, and lectures are big.
+  const pack = () => {
+    parts.push(new Blob(chunks as BlobPart[]));
+    chunks = [];
+    bytes = 0;
+  };
   let resolveBlob!: (b: Blob) => void;
   const blob = new Promise<Blob>((r) => (resolveBlob = r));
   const stream = new WritableStream<Uint8Array>({
-    write: (chunk) => void chunks.push(chunk),
-    close: () => resolveBlob(new Blob(chunks as BlobPart[], { type })),
+    write(chunk) {
+      chunks.push(chunk);
+      bytes += chunk.byteLength;
+      if (bytes > PART_BYTES) pack();
+    },
+    close() {
+      pack();
+      resolveBlob(new Blob(parts, { type }));
+    },
   });
   return { stream, blob };
 }

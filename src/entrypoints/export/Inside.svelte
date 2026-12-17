@@ -3,8 +3,9 @@
   // to name the files) for each kind where something couldn't be downloaded.
   import type { CourseState } from '../../app/export-job';
   import { describeFile, kindOf } from '../../app/receipt';
-  import { reasonText } from '../../export/course-index';
   import Icon from '../../ui/Icon.svelte';
+  import { reasonText, whyNotSaved } from '../../export/course-index';
+  import Missed from './Missed.svelte';
 
   let {
     course,
@@ -14,6 +15,18 @@
 
   const pack = $derived(course.how.profile === 'study');
   const failuresOf = (id: string) => course.failures.filter((f) => kindOf(f.path, pack) === id);
+  const named = (f: CourseState['failures'][number]) => ({
+    ...f,
+    name: describeFile(f.path, pack).name,
+    why: reasonText(f.reason),
+  });
+  const missing = $derived(
+    (course.missing ?? []).map((n) => ({
+      name: n.text || n.url,
+      why: whyNotSaved(n),
+      ...(n.page ? { foundIn: { label: n.source, url: n.page } } : {}),
+    })),
+  );
 </script>
 
 <ul class="inside" class:two={columns === 2} aria-labelledby={labelledby}>
@@ -35,26 +48,23 @@
             >
             <span class="n num">{kind.done} <span class="of">of {kind.total}</span></span>
           </summary>
-          <ul class="failures">
-            {#each failuresOf(kind.id) as failure (failure.path)}
-              <li>
-                <span class="name">{describeFile(failure.path, pack).name}</span>
-                <span class="small">{reasonText(failure.reason)}</span>
-              </li>
-            {/each}
-          </ul>
+          <div class="missed"><Missed items={failuresOf(kind.id).map(named)} /></div>
         </details>
       </li>
     {/if}
   {/each}
   {#if course.notCaptured}
-    <li class="receipt-row">
-      <span class="warn"><Icon name="alert" /></span>
-      <span
-        >Linked files Canvas didn't give <span class="small hint">listed in the overview</span
-        ></span
-      >
-      <span class="n num">{course.notCaptured}</span>
+    <li>
+      <details>
+        <summary class="receipt-row">
+          <span class="warn"><Icon name="alert" /></span>
+          <span
+            >Couldn't be saved from Canvas <span class="small hint">see what and where</span></span
+          >
+          <span class="n num">{course.notCaptured}</span>
+        </summary>
+        <div class="missed"><Missed items={missing} /></div>
+      </details>
     </li>
   {/if}
   {#if course.filteredOut}
@@ -123,22 +133,8 @@
   summary:hover .small {
     text-decoration: underline;
   }
-  .failures {
-    list-style: none;
+  .missed {
     margin: 0 0 12px 34px;
-    padding: 10px 14px;
-    border-radius: 14px;
-    background: var(--sun-wash);
-    display: grid;
-    gap: 6px;
-    font-size: 14px;
-  }
-  .failures li {
-    display: grid;
-    gap: 2px;
-  }
-  .name {
-    overflow-wrap: anywhere;
   }
   @media (max-width: 720px) {
     .two {

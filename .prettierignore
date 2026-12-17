@@ -12,3 +12,6 @@ website/
 video/
 .taste-skill/
 .claude/university-research/
+.claude/monetization-research/
+# The speech model's runtime, as published.
+public/speech/

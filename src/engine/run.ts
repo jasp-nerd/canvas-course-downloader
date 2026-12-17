@@ -68,7 +68,7 @@ export async function runExport(plan: ExportPlan, options: RunOptions): Promise<
   async function fetchBody(file: PlannedFile, buffer: boolean): Promise<Body> {
     if (file.source.kind === 'text') return { ok: true, data: encoder.encode(file.source.content) };
     try {
-      const res = await canvas.download(file.source.url);
+      const res = await canvas.download(file.source.url, file.source.route);
       if (isWebPageInstead(file.path, file.source.contentType, res.headers.get('content-type'))) {
         void res.body?.cancel().catch(() => {});
         return { ok: false, reason: NOT_A_FILE };

@@ -8,6 +8,7 @@
     groupByTerm,
     listCourses,
     matchesSearch,
+    teacherNames,
     teaches,
     type CourseSummary,
   } from '../../canvas/courses';
@@ -146,7 +147,9 @@
     const color = colors[`course_${c.id}`];
     return color && HEX.test(color) ? color : 'var(--control)';
   };
-  const meta = (c: CourseSummary) => [c.course_code, c.term?.name].filter(Boolean) as string[];
+  const meta = (c: CourseSummary) =>
+    // Sections of one course often share a name: the teacher tells them apart.
+    [...new Set([c.course_code, c.term?.name, teacherNames(c)])].filter(Boolean) as string[];
 </script>
 
 <!-- Escape fires "cancel"; a click on the backdrop lands on the dialog element itself. -->
@@ -202,7 +205,7 @@
           bind:value={query}
           class="input"
           type="search"
-          placeholder="Search by name, code or term"
+          placeholder="Search by name, code or teacher"
           aria-label="Search courses"
         />
       </label>
