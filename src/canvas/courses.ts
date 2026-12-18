@@ -7,6 +7,8 @@ export interface CourseSummary {
   term?: { name?: string; start_at?: string | null };
   /** The user's own enrollments; Canvas lists them with each course. */
   enrollments?: { type: string }[];
+  /** Left out by Canvas when a course has very many. */
+  teachers?: { display_name?: string }[];
 }
 
 /** Enrollment types that make the user a teacher of a course: they see students' work. */
@@ -26,7 +28,7 @@ export async function listCourses(
 ): Promise<CourseSummary[]> {
   const courses = await canvas.list<CourseSummary>('/courses', {
     enrollment_state: state,
-    'include[]': 'term',
+    'include[]': ['term', 'teachers'],
   });
   return courses.filter((c) => c.name).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -73,11 +75,19 @@ export function groupByTerm(courses: CourseSummary[]): TermGroup[] {
     .map(({ term, courses: list }) => ({ term, courses: list }));
 }
 
-/** Search across course name, code and term, as the picker's search box does. */
+/** "J. Smith", "J. Smith and A. Jones" or "J. Smith and 3 more"; "" when Canvas doesn't say. */
+export function teacherNames(course: CourseSummary): string {
+  const names = (course.teachers ?? []).flatMap((t) => t.display_name || []);
+  if (names.length < 3) return names.join(' and ');
+  return `${names[0]} and ${names.length - 1} more`;
+}
+
+/** Search across course name, code, term and teachers, as the picker's search box does. */
 export function matchesSearch(course: CourseSummary, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [course.name, course.course_code, course.term?.name].some((field) =>
+  const teachers = (course.teachers ?? []).map((t) => t.display_name);
+  return [course.name, course.course_code, course.term?.name, ...teachers].some((field) =>
     field?.toLowerCase().includes(q),
   );
 }

@@ -160,10 +160,13 @@ export function downloadsSink(options: Options): FileSink {
     ordered: false,
     writeUrl: (path, url, contentType) => start(path, url, undefined, contentType ?? ''),
     async write(path, body) {
-      const bytes =
-        body instanceof Uint8Array ? body : new Uint8Array(await new Response(body).arrayBuffer());
+      const type = mimeTypeFor(path);
+      const blob =
+        body instanceof Uint8Array
+          ? new Blob([body as BlobPart], { type })
+          : await new Response(body, { headers: { 'content-type': type } }).blob();
       // Blob URLs from this extension page; never data: URLs, which Firefox rejects.
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeTypeFor(path) }));
+      const url = URL.createObjectURL(blob);
       await start(path, url, url);
     },
     async settle() {

@@ -1,17 +1,17 @@
 // Classic quizzes: details for everyone; teachers also get the answer key and
 // every student's score, students their own result and, when allowed, answers.
-import { CanvasError } from '../../canvas/client';
+import { CanvasError, isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
 import { cleanCanvasHtml } from '../../export/html';
 import { addDocument, addText, courseUrl, type CourseExport } from '../context';
 import { extractLinkedFiles } from '../linked';
+import { renderQuizReviewPage } from '../quiz-review';
 import {
   csvRow,
   escapeHtml,
   fmtPoints,
   renderOwnQuizAnswers,
   renderQuizQuestions,
-  renderQuizReviewPage,
   type QuizQuestion,
 } from '../render';
 
@@ -37,17 +37,20 @@ interface QuizSubmission {
   workflow_state?: string;
 }
 
-const fatal = (error: unknown) =>
-  error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted');
-
 async function teacherSections(ctx: CourseExport, quiz: Quiz, folder: string): Promise<string> {
   let body = '';
   try {
-    body += renderQuizQuestions(
+    const questions = renderQuizQuestions(
       await ctx.canvas.list<QuizQuestion>(`/courses/${ctx.courseId}/quizzes/${quiz.id}/questions`),
     );
+    body += questions;
+    if (ctx.options.contentTypes.linkedFiles)
+      await extractLinkedFiles(ctx, questions, {
+        label: `Quiz: ${quiz.title}`,
+        url: courseUrl(ctx, `quizzes/${quiz.id}`),
+      });
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
   }
   if (!ctx.studentWork) return body;
   try {
@@ -104,9 +107,29 @@ async function teacherSections(ctx: CourseExport, quiz: Quiz, folder: string): P
     addText(ctx, folder, '_grades.csv', csv.join('\n'));
     body += table + '</tbody></table>';
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
   }
   return body;
+}
+
+/** Canvas keeps long fractions (4.666666666666666) and shows two decimals. */
+const score = (value: number | undefined) =>
+  value == null ? '—' : fmtPoints(Math.round(value * 100) / 100);
+
+/** One attempt from the quiz's own review page (the latest without a number); "" when the teacher hides it. */
+async function reviewPage(ctx: CourseExport, quiz: Quiz, attempt?: number): Promise<string> {
+  if (!quiz.html_url) return '';
+  const url = `${quiz.html_url.replace(/\?.*$/, '')}/history${attempt ? `?version=${attempt}` : ''}`;
+  try {
+    const review = renderQuizReviewPage(await ctx.canvas.getHtml(url)) ?? '';
+    // Pictures in questions are Canvas files, like those on any other page.
+    if (review && ctx.options.contentTypes.linkedFiles)
+      await extractLinkedFiles(ctx, review, { label: `Quiz: ${quiz.title}`, url });
+    return review;
+  } catch (error) {
+    if (isFatal(error)) throw error;
+    return '';
+  }
 }
 
 async function studentResult(ctx: CourseExport, quiz: Quiz): Promise<string> {
@@ -116,33 +139,40 @@ async function studentResult(ctx: CourseExport, quiz: Quiz): Promise<string> {
       per_page: '100',
     });
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
     // Concluded courses refuse the API, but the review page still opens.
-    if (error instanceof CanvasError && error.status === 403 && quiz.html_url) {
-      try {
-        return (
-          renderQuizReviewPage(
-            await ctx.canvas.getHtml(`${quiz.html_url.replace(/\?.*$/, '')}/history`),
-          ) ?? ''
-        );
-      } catch (pageError) {
-        if (fatal(pageError)) throw pageError;
-      }
-    }
-    return '';
+    return error instanceof CanvasError && error.status === 403 ? reviewPage(ctx, quiz) : '';
   }
-  const qs = data.quiz_submissions?.[0];
-  if (!qs) return '';
-  let body = `<h3>Your result</h3><p><strong>Score:</strong> ${qs.kept_score ?? qs.score ?? '—'} / ${fmtPoints(quiz.points_possible)}${qs.attempt ? ` · attempt ${qs.attempt}` : ''}${qs.finished_at ? ` · finished ${formatDate(qs.finished_at)}` : ''}</p>`;
+  // Canvas lists every attempt, oldest first. The newest one carries the score that counts.
+  const attempts = [...(data.quiz_submissions ?? [])].sort(
+    (a, b) => (b.attempt ?? 0) - (a.attempt ?? 0),
+  );
+  const latest = attempts[0];
+  if (!latest) return '';
+  const several = attempts.length > 1;
+  let body = `<h3>Your result</h3><p><strong>Score:</strong> ${score(latest.kept_score ?? latest.score)} / ${fmtPoints(quiz.points_possible)}${several ? ` · ${attempts.length} attempts` : when(latest)}</p>`;
+  for (const attempt of attempts) {
+    if (several)
+      body += `<h4>Attempt ${attempt.attempt}: ${score(attempt.score)} / ${fmtPoints(quiz.points_possible)}</h4>${attempt.finished_at ? `<p>Finished ${formatDate(attempt.finished_at)}</p>` : ''}`;
+    // The review page marks what the student chose. The API can leave that out, so it comes second.
+    body += (await reviewPage(ctx, quiz, attempt.attempt)) || (await answersFromApi(ctx, attempt));
+  }
+  return body;
+}
+
+const when = (qs: QuizSubmission) =>
+  `${qs.attempt ? ` · attempt ${qs.attempt}` : ''}${qs.finished_at ? ` · finished ${formatDate(qs.finished_at)}` : ''}`;
+
+async function answersFromApi(ctx: CourseExport, qs: QuizSubmission): Promise<string> {
   try {
     const answers = await ctx.canvas.get<{ quiz_submission_questions?: QuizQuestion[] }>(
       `/quiz_submissions/${qs.id}/questions`,
     );
-    body += renderOwnQuizAnswers(answers.quiz_submission_questions ?? []);
+    return renderOwnQuizAnswers(answers.quiz_submission_questions ?? []);
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
+    return '';
   }
-  return body;
 }
 
 export async function exportQuizzes(ctx: CourseExport): Promise<void> {
@@ -161,7 +191,10 @@ export async function exportQuizzes(ctx: CourseExport): Promise<void> {
     if (quiz.description) {
       body += `<div>${cleanCanvasHtml(quiz.description)}</div>`;
       if (ctx.options.contentTypes.linkedFiles)
-        await extractLinkedFiles(ctx, quiz.description, `Quiz: ${quiz.title}`);
+        await extractLinkedFiles(ctx, quiz.description, {
+          label: `Quiz: ${quiz.title}`,
+          url: courseUrl(ctx, `quizzes/${quiz.id}`),
+        });
     }
     body += ctx.isTeacher
       ? await teacherSections(ctx, quiz, folder)

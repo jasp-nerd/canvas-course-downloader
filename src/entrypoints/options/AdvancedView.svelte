@@ -82,6 +82,14 @@
       checked={settings.excludeVideos}
       onchange={(on: boolean) => save({ excludeVideos: on })}
     />
+    {#if !settings.excludeVideos}
+      <SwitchRow
+        title="Write down what's said"
+        text="Videos without captions get a transcript, made on your own computer. An hour of video takes about a minute. Study packs always have them."
+        checked={settings.transcripts}
+        onchange={(on: boolean) => save({ transcripts: on })}
+      />
+    {/if}
   </div>
 </Setting>
 

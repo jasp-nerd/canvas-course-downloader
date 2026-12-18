@@ -4,11 +4,13 @@ import { browser } from 'wxt/browser';
 import { csrfTokenFrom } from '../../app/course-package';
 import { answerProfile, shouldAskProfile, type ProfileAnswer } from '../../app/onboarding';
 import {
+  autoDownloads,
   checkForUpdates,
   dismissUpdates,
   newItems,
   pendingUpdates,
   saveUpdateCheck,
+  startedAuto,
   updatesKey,
   type UpdateCheck,
 } from '../../app/updates';
@@ -18,6 +20,7 @@ import { courseIdFromPath, isCanvasPage } from '../../canvas/detect';
 import { onMessage, sendMessage } from '../../messaging';
 import { loadInventory } from '../../storage/inventory';
 import { loadSettings, saveSettings } from '../../storage/settings';
+import { isToolPage } from '../../tools/page';
 // With cssInjectionMode 'ui', WXT puts these (and the components' styles) in
 // each of our shadow roots, never in the Canvas page itself.
 import '../../ui/theme.css';
@@ -27,6 +30,7 @@ import { loadCanvasFonts } from './fonts';
 import PageButton from './PageButton.svelte';
 import ProfileQuestion from './ProfileQuestion.svelte';
 import { pageState } from './state.svelte';
+import { answerForTool } from './tool-page';
 import UpdatesNote from './UpdatesNote.svelte';
 
 type StartExport = (
@@ -43,6 +47,7 @@ export default defineContentScript({
   runAt: 'document_idle',
   cssInjectionMode: 'ui',
   async main(ctx) {
+    if (isToolPage(location)) return answerForTool();
     if (!isCanvasPage(document, location.hostname)) return;
     // Our own pages offer "Go to <school>" from this. One write per page load:
     // Canvas's in-page navigation doesn't run the script again.
@@ -60,10 +65,8 @@ export default defineContentScript({
           if (!choice) return;
           await answerProfile(choice);
         }
-        // Canvas's own course package needs the page's security token (never put in a URL).
-        const csrfToken = (await loadSettings()).coursePackage
-          ? csrfTokenFrom(document.cookie)
-          : undefined;
+        // New Quizzes and Canvas's course package need the page's security token (never put in a URL).
+        const csrfToken = csrfTokenFrom(document.cookie);
         await sendMessage('startExport', {
           origin: location.origin,
           courseIds,
@@ -170,7 +173,7 @@ async function watchUpdates(
       (pageState.note !== 'news' || (settings.updatesNote && pending.length > 0));
     if (wanted && !note) note = await mountNote();
     if (!wanted) hideNote();
-    return { pending, settings };
+    return settings;
   }
   // One at a time, so two quick changes can't mount the note twice.
   let queue: Promise<unknown> = Promise.resolve();
@@ -191,17 +194,13 @@ async function watchUpdates(
     checking = true;
     try {
       const check = await checkForUpdates(canvas, origin);
-      const { pending, settings } = await show(check);
-      // Once per check: every Canvas page runs this script.
-      if (
-        check &&
-        pending.length &&
-        settings.autoDownloadNew &&
-        (!check.autoStartedAt || check.autoStartedAt < check.checkedAt)
-      ) {
-        await saveUpdateCheck(origin, { ...check, autoStartedAt: Date.now() });
+      const { autoDownloadNew } = await show(check);
+      const due = autoDownloadNew ? autoDownloads(check) : [];
+      if (check && due.length) {
+        // Stored first: every Canvas page runs this script.
+        await saveUpdateCheck(origin, startedAuto(check));
         page.startExport(
-          pending.map((c) => c.courseId),
+          due.map((c) => c.courseId),
           { onlyNew: true, quiet: true },
         );
       }

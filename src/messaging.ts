@@ -10,8 +10,8 @@ export interface StartExportRequest {
   /** Started automatically: run in a background tab and close it when everything worked. */
   quiet?: boolean;
   /**
-   * Canvas's security token from the page, for the one write request we make:
-   * asking Canvas to build its course package. Only sent when that's turned on.
+   * Canvas's security token from the page, for the two requests that need one:
+   * a pass to read a student's New Quizzes, and building a teacher's course package.
    */
   csrfToken?: string;
 }
@@ -56,6 +56,21 @@ interface ProtocolMap {
   openPicker(): void;
   /** Content script → background: our typefaces, which Canvas pages can't load from the extension. */
   fontData(): FontData[];
+  /** Download tab → our script on a tool's page (a reading list, a recording): where is this? */
+  toolPage(): string;
+  /** Download tab → our script on a tool's page: fetch this as the page would; null on an error. */
+  toolFetch(request: {
+    path: string;
+    body?: string;
+    form?: boolean;
+    headers?: Record<string, string>;
+  }): string | null;
+  /** Download tab → our script on a tool's page: one header of the answer at this address. */
+  toolHeader(request: { path: string; name: string }): string | null;
+  /** Download tab → our script on a tool's page: the size of this file on the tool's site, or 0. */
+  toolFileSize(url: string): number;
+  /** Download tab → our script on a tool's page: what the page itself has fetched so far. */
+  toolFetched(): string[];
   /** Content script → background: the project's GitHub star count, null when unknown. */
   githubStars(): number | null;
 }

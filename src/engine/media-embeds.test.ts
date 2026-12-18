@@ -43,8 +43,11 @@ const canvasMedia: typeof fetch = (input) => {
           content_type: 'video/mp4',
         },
       ],
-      media_tracks: [],
+      media_tracks: [{ locale: 'nl' }],
     });
+  }
+  if (url.pathname === '/api/v1/media_objects/m-lecture5/media_tracks') {
+    return json([{ locale: 'nl', content: '1\n00:00:01,000 --> 00:00:02,000\nHallo\n' }]);
   }
   if (url.pathname === '/api/v1/media_attachments/123/media_tracks') {
     return json([
@@ -72,6 +75,8 @@ function course() {
 
 const EMBED = '<iframe src="/media_attachments_iframe/123?type=video" title="Lecture 3"></iframe>';
 
+const PAGE = `${ORIGIN}/courses/1/pages/week-3`;
+
 describe('a video embedded in a page', () => {
   it('links to the copy in Files when the same video is there, instead of saving it twice', async () => {
     const ctx = course();
@@ -87,7 +92,7 @@ describe('a video embedded in a page', () => {
       'Files/Slides for Logic/',
       'logic-lecture3.mp4',
     );
-    await extractLinkedFiles(ctx, EMBED, 'Page: Week 3');
+    await extractLinkedFiles(ctx, EMBED, { label: 'Page: Week 3', url: PAGE });
 
     const videos = ctx.entries.filter((e): e is RemoteEntry => e.kind === 'remote');
     expect(videos.map((v) => `${v.folder}${v.name}`)).toEqual([
@@ -102,9 +107,17 @@ describe('a video embedded in a page', () => {
 
   it('is saved in Media when the Files tab was not saved', async () => {
     const ctx = course();
-    await extractLinkedFiles(ctx, EMBED, 'Page: Week 3');
+    await extractLinkedFiles(ctx, EMBED, { label: 'Page: Week 3', url: PAGE });
     const videos = ctx.entries.filter((e): e is RemoteEntry => e.kind === 'remote');
     expect(videos.map((v) => `${v.folder}${v.name}`)).toEqual(['Media/logic-lecture3.mp4']);
+  });
+
+  it('is downloaded with the key its embed carries, for a file from a course they are not in', async () => {
+    const ctx = course();
+    const embed = EMBED.replace('/123?', '/123?verifier=k&');
+    await extractLinkedFiles(ctx, embed, { label: 'Page: Week 3', url: PAGE });
+    const video = ctx.entries.find((e): e is RemoteEntry => e.kind === 'remote');
+    expect(video?.url).toBe(`${ORIGIN}/media_attachments/123/redirect?bitrate=900&verifier=k`);
   });
 
   it('links a media object to the file in Files that Canvas made it from', async () => {
@@ -125,12 +138,14 @@ describe('a video embedded in a page', () => {
     await extractLinkedFiles(
       ctx,
       '<a href="https://school.instructure.com/media_objects_iframe/m-lecture5?type=video">Logic lecture 5</a>',
-      'Page: Study material',
+      { label: 'Page: Study material', url: PAGE },
     );
     const videos = ctx.entries.filter((e): e is RemoteEntry => e.kind === 'remote');
     expect(videos.map((v) => `${v.folder}${v.name}`)).toEqual([
       'Files/Slides for Logic/logic-lecture5.mp4',
     ]);
     expect(videos[0]!.mediaKeys).toContain(`${ORIGIN}/media_objects_iframe/m-lecture5`);
+    // Its captions too, which only the media object has.
+    expect(ctx.entries.some((e) => e.name === 'logic-lecture5.nl.srt')).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 // Builds the full plan for one course export: what to fetch, what to render,
 // where everything goes, and what couldn't be captured.
 import type { CanvasClient } from '../canvas/client';
+import type { NewQuizReader } from '../canvas/new-quizzes';
 import { TEACHER_ROLES } from '../canvas/courses';
 import { renderCourseIndex } from '../export/course-index';
 import { renderIcs, type CalendarEvent } from '../export/calendar';
@@ -8,31 +9,41 @@ import { sanitizeFilename } from '../export/filenames';
 import {
   EXPORT_CSS,
   convertLocalMediaEmbeds,
+  linkTranscripts,
   renderHtmlDocument,
   rewriteCanvasLinks,
 } from '../export/html';
 import { htmlToMarkdown, renderMarkdownDocument } from '../export/markdown';
 import { addText, attempt, courseUrl, newCourseExport, type CourseExport } from './context';
+import { keepsFile } from './options';
 import { csvRow } from './render';
 import {
-  exportAnnouncements,
   exportAssignmentDocs,
-  exportDiscussions,
   exportFiles,
   exportModules,
   exportPages,
   exportSyllabus,
+  exportLinkedPages,
+  frontPageSlug,
+  listMenuTools,
   listPageSlugs,
   type Assignment,
 } from './sections/content';
+import { exportAnnouncements, exportDiscussions } from './sections/discussions';
+import { exportOwnGroups } from './sections/groups';
 import {
   exportGradebook,
   exportGradingWeights,
   exportOwnGrades,
   loadRoster,
 } from './sections/grades';
+import { exportNewQuizzes, type NewQuizOutcome } from './sections/new-quizzes';
 import { exportQuizzes } from './sections/quizzes';
+import { exportReadingLists } from './sections/reading-lists';
+import { exportRecordings } from './sections/recordings';
+import { lookUpTools } from './tool-links';
 import { exportAllSubmissions, exportOwnSubmissions } from './sections/submissions';
+import { addTranscripts, type WriteTranscript } from './transcripts';
 import { planStudyPack, type AiTarget } from '../export/study-pack';
 import {
   documentFrontMatter,
@@ -41,12 +52,14 @@ import {
   renderLlmsTxt,
   type AgentPackInput,
 } from '../export/agent-pack';
-import { fileChanged } from '../storage/inventory';
+import type { VisitTool } from '../tools/page';
+import { fileChanged, folderPaths } from '../storage/inventory';
 import type {
   ContentType,
   Entry,
   ExportOptions,
   ExportPlan,
+  FoundIn,
   PlannedFile,
   PreviousExport,
 } from './types';
@@ -61,17 +74,20 @@ const LINK_SOURCES: ContentType[] = [
   'syllabus',
   'quizzes',
 ];
-const VIDEO_FILE = /\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v)$/i;
 
 interface Course {
   id: string | number;
   name: string;
-  enrollments?: { type: string }[];
+  enrollments?: { type: string; computed_current_score?: number | null }[];
+  teachers?: { id: string | number }[];
   syllabus_body?: string;
+  /** What the course opens on; "wiki" is its front page. */
+  default_view?: string;
 }
 
 export interface PlanInput {
   canvas: CanvasClient;
+  newQuizzes?: NewQuizReader;
   origin: string;
   courseId: string;
   options: ExportOptions;
@@ -81,6 +97,10 @@ export interface PlanInput {
   studyPack?: AiTarget;
   /** A copy in Markdown with AGENTS.md, llms.txt and course.json, for coding agents and scripts. */
   agents?: boolean;
+  /** Opens reading lists and recordings, which are in other systems. Left out when nobody is at the computer. */
+  visitTool?: VisitTool;
+  /** Writes down what's said in videos without captions. */
+  transcribe?: WriteTranscript;
   onProgress?: (message: string) => void;
 }
 
@@ -94,7 +114,7 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
   // One call for the name, the user's role and the syllabus. A course Canvas
   // won't show fails the export here instead of producing an empty archive.
   const course = await canvas.get<Course>(`/courses/${courseId}`, {
-    'include[]': ['enrollments', 'syllabus_body'],
+    'include[]': ['enrollments', 'syllabus_body', 'total_scores', 'teachers'],
   });
   const isTeacher = (course.enrollments ?? []).some((e) => TEACHER_ROLES.has(e.type));
   // Other students' grades and work never go into a study pack, so they aren't fetched;
@@ -110,6 +130,8 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
     studentWork,
     options,
     canvas,
+    ...(input.newQuizzes ? { newQuizzes: input.newQuizzes } : {}),
+    teacherIds: (course.teachers ?? []).map((t) => String(t.id)),
   });
   const listed = { files: 0, assignments: 0, announcements: 0, discussions: 0, modules: 0 };
 
@@ -130,6 +152,7 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
   const read = (t: ContentType) => types[t] || readForLinks.has(t);
   const linksOnly = async (run: () => Promise<void>) => {
     const from = ctx.entries.length;
+    const reported = ctx.notCaptured.length;
     const before = { counts: { ...ctx.counts }, listed: { ...listed }, outline: ctx.outline };
     await run();
     for (const e of ctx.entries.splice(from)) {
@@ -137,6 +160,12 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
       // Pages read later may link this file: let them save it.
       else if (e.kind === 'remote' && e.canvasId) ctx.seenFileIds.delete(e.canvasId);
     }
+    // What the documents themselves left out doesn't matter when they aren't saved.
+    ctx.notCaptured.push(
+      ...ctx.notCaptured
+        .splice(reported)
+        .filter((n) => n.page || !/^(new-quiz|other-tool|replies)$/.test(n.status)),
+    );
     Object.assign(ctx.counts, before.counts);
     Object.assign(listed, before.listed);
     ctx.outline = before.outline;
@@ -154,22 +183,30 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
   const pageSlugs = new Set<string>();
   /** Pages read for their links only. */
   const linkPageSlugs = new Set<string>();
+  let frontPage: string | undefined;
   if (read('pages')) {
     await attempt(ctx, 'Pages', courseUrl(ctx, 'pages'), () =>
       listPageSlugs(ctx, types.pages ? pageSlugs : linkPageSlugs),
     );
+    frontPage = await frontPageSlug(ctx);
+    if (frontPage) (types.pages ? pageSlugs : linkPageSlugs).add(frontPage);
   }
 
   let assignments: Assignment[] = [];
-  if (read('assignments') || types.submissions || (isTeacher && types.grades)) {
+  if (read('assignments') || types.submissions || types.quizzes || (isTeacher && types.grades)) {
     progress('Fetching assignments…');
     await attempt(ctx, 'Assignments', courseUrl(ctx, 'assignments'), async () => {
       assignments = await canvas.list<Assignment>(`/courses/${courseId}/assignments`);
       listed.assignments = assignments.length;
     });
   }
+  let newQuizzes = new Map<string, NewQuizOutcome>();
+  if (types.quizzes) {
+    progress('Fetching quizzes…');
+    newQuizzes = await exportNewQuizzes(ctx, assignments);
+  }
   if (read('assignments'))
-    await section('assignments', () => exportAssignmentDocs(ctx, assignments));
+    await section('assignments', () => exportAssignmentDocs(ctx, assignments, newQuizzes));
   if (types.submissions) {
     progress('Fetching submissions…');
     await attempt(ctx, 'Submissions', courseUrl(ctx, 'assignments'), () =>
@@ -217,7 +254,13 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
     // A study pack only uses the grading weights, and a teacher's copy without students has no gradebook.
     if (studentWork) {
       await attempt(ctx, 'Grades', courseUrl(ctx, 'grades'), () =>
-        isTeacher ? exportGradebook(ctx, assignments) : exportOwnGrades(ctx),
+        isTeacher
+          ? exportGradebook(ctx, assignments)
+          : exportOwnGrades(
+              ctx,
+              course.enrollments?.find((e) => e.computed_current_score != null)
+                ?.computed_current_score,
+            ),
       );
     }
     await attempt(ctx, 'Grading weights', courseUrl(ctx, 'assignments'), () =>
@@ -231,6 +274,30 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
     );
   }
 
+  // Groupmates' posts and files: a student's own copy has them, a study pack never does.
+  if (!isTeacher && !studyPack) {
+    progress('Fetching your groups…');
+    await attempt(ctx, 'Groups', courseUrl(ctx, 'groups'), () => exportOwnGroups(ctx));
+  }
+  if (types.pages) {
+    progress('Fetching linked pages…');
+    await exportLinkedPages(ctx);
+  }
+  if (!studyPack || input.visitTool) await listMenuTools(ctx);
+  if (input.visitTool && (types.pages || types.linkedFiles)) await lookUpTools(ctx);
+  if (types.pages && input.visitTool) {
+    progress('Looking for reading lists…');
+    await exportReadingLists(ctx, input.visitTool);
+  }
+  if (types.linkedFiles && input.visitTool) {
+    progress('Looking for lecture recordings…');
+    await exportRecordings(ctx, input.visitTool, { pages: !studyPack, onlyNew: input.onlyNew });
+  }
+  if (frontPage && course.default_view === 'wiki') ctx.home = courseUrl(ctx, `pages/${frontPage}`);
+
+  if (input.transcribe)
+    await addTranscripts(ctx, input.transcribe, { pages: !studyPack, onlyNew: input.onlyNew });
+
   return finalize(ctx, listed, input.onlyNew, studyPack, input.agents);
 }
 
@@ -243,13 +310,7 @@ function finalize(
   agents?: boolean,
 ): ExportPlan {
   const { options } = ctx;
-  const maxBytes = options.maxFileSizeMB > 0 ? options.maxFileSizeMB * 1024 * 1024 : Infinity;
-  const entries = ctx.entries.filter((e) => {
-    if (e.kind !== 'remote') return true;
-    if (options.excludeVideos && (VIDEO_FILE.test(e.name) || e.contentType.startsWith('video/')))
-      return false;
-    return e.size <= maxBytes;
-  });
+  const entries = ctx.entries.filter((e) => e.kind !== 'remote' || keepsFile(options, e));
   const filteredOut = ctx.entries.length - entries.length;
 
   if (studyPack) {
@@ -282,6 +343,8 @@ function finalize(
   const changed = new Set<Entry>();
   const news = new Map<Entry, 'new' | 'updated'>();
   let skippedUnchanged = 0;
+  /** Unchanged files that are already in the folder this is saved to. */
+  const alreadyThere: { entry: Entry; path: string }[] = [];
   if (onlyNew) {
     for (let i = entries.length - 1; i >= 0; i--) {
       const e = entries[i]!;
@@ -302,10 +365,16 @@ function finalize(
         continue;
       }
       if (fileChanged(saved, current)) {
-        changed.add(e);
-        news.set(e, 'updated');
+        const update = onlyNew.inPlace
+          ? { ...e, name: updatedName(e.name, onlyNew.inPlace.date) }
+          : e;
+        entries[i] = update;
+        changed.add(update);
+        news.set(update, 'updated');
       } else {
         entries.splice(i, 1);
+        if (onlyNew.inPlace && fromV3?.path && fromV3.folder)
+          alreadyThere.push({ entry: e, path: fromV3.path });
         skippedUnchanged++;
       }
     }
@@ -359,8 +428,19 @@ function finalize(
     content: JSON.stringify(manifest, null, 2),
   });
 
-  const paths = assignPaths(entries);
-  const localPaths = linkTargets(ctx, entries, paths);
+  // Files saved into this folder before keep their names, which new ones mustn't overwrite.
+  const taken = onlyNew?.inPlace ? Object.values(onlyNew.files).flatMap(folderPaths) : [];
+  const paths = assignPaths(entries, taken);
+  const localPaths = linkTargets(
+    ctx,
+    [...entries, ...alreadyThere.map((a) => a.entry)],
+    [...paths, ...alreadyThere.map((a) => a.path)],
+  );
+  const transcripts = new Map(
+    entries.flatMap((e, i) =>
+      e.kind === 'document' ? (e.transcriptOf ?? []).map((url) => [url, paths[i]!] as const) : [],
+    ),
+  );
   const agentPack = agents ? agentPackInput(ctx, entries, paths, localPaths) : undefined;
   const agentDocs = new Map(agentPack?.documents.map((d) => [d.path, d]));
 
@@ -377,12 +457,21 @@ function finalize(
           modifiedAt: entry.modifiedAt,
           ...(changed.has(entry) ? { changed: true } : {}),
           ...(entry.canvasId ? { canvasId: entry.canvasId } : {}),
+          ...(entry.foundIn ? { foundIn: entry.foundIn } : {}),
+          ...(entry.route ? { route: entry.route } : {}),
         },
       };
     }
     if (entry.kind === 'text') return { path, source: { kind: 'text', content: entry.content } };
     const folder = path.slice(0, path.lastIndexOf('/') + 1);
-    const body = convertLocalMediaEmbeds(rewriteCanvasLinks(entry.bodyHtml, localPaths, folder));
+    const body = convertLocalMediaEmbeds(
+      rewriteCanvasLinks(
+        linkTranscripts(entry.bodyHtml, transcripts, path),
+        localPaths,
+        folder,
+        path,
+      ),
+    );
     const content =
       options.format === 'markdown'
         ? renderMarkdownDocument(entry.title, htmlToMarkdown(body))
@@ -439,6 +528,13 @@ function finalize(
         e.kind === 'document' ? [[paths[i]!, e.title] as [string, string]] : [],
       ),
     );
+    const foundIn = new Map(
+      files.flatMap((f) =>
+        f.source.kind === 'remote' && f.source.foundIn
+          ? [[f.path, f.source.foundIn] as [string, FoundIn]]
+          : [],
+      ),
+    );
     const render = (failed: { path: string; reason: string }[]) =>
       renderCourseIndex({
         courseName: ctx.courseName,
@@ -451,6 +547,10 @@ function finalize(
         notCaptured: ctx.notCaptured,
         failed,
         titles,
+        foundIn,
+        tools: ctx.menuTools,
+        ...(ctx.grades ? { grades: ctx.grades } : {}),
+        ...(ctx.home ? { home: ctx.home } : {}),
       });
     for (const name of ['index.html', sanitizeFilename(`Open me - ${ctx.courseName}.html`)]) {
       files.push({ path: name, source: { kind: 'text', content: '', render } });
@@ -476,7 +576,10 @@ function deadlineEvents(ctx: CourseExport, entries: Entry[]): CalendarEvent[] {
   const host = new URL(ctx.origin).host;
   const seen = new Set<string>();
   const events: CalendarEvent[] = [];
-  for (const e of entries) {
+  const dated = entries.filter((e) => e.kind === 'document' && e.dueAt);
+  // The assignment's own page names the event, whether or not its quiz was saved too.
+  dated.sort((a, b) => Number(b.folder === 'Assignments/') - Number(a.folder === 'Assignments/'));
+  for (const e of dated) {
     if (e.kind !== 'document' || !e.dueAt) continue;
     const key = `${e.title}\u0000${e.dueAt}`;
     if (seen.has(key)) continue;
@@ -505,8 +608,17 @@ const studentWorkOf = (ctx: CourseExport): ExportPlan['studentWork'] => ({
  * Safe, unique paths in entry order. Names that collide (case-insensitively, as
  * on Windows and macOS) get " (2)", " (3)", ... so nothing overwrites anything.
  */
-function assignPaths(entries: Entry[]): string[] {
-  const used = new Set<string>();
+/** A path for every entry, numbered where names meet, and never one of `taken`. */
+/** "Lecture 1.pdf" → "Lecture 1 (updated 2026-10-20).pdf": a changed file never overwrites the saved one. */
+function updatedName(name: string, date: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0
+    ? `${name.slice(0, dot)} (updated ${date})${name.slice(dot)}`
+    : `${name} (updated ${date})`;
+}
+
+function assignPaths(entries: Entry[], taken: string[] = []): string[] {
+  const used = new Set(taken.map((path) => path.toLowerCase()));
   return entries.map((entry) => {
     const folder = entry.folder
       .split('/')
@@ -543,6 +655,9 @@ function linkTargets(ctx: CourseExport, entries: Entry[], paths: string[]): Map<
     const target = map.get(url);
     if (target) map.set(alias, target);
   }
+  // Some pages leave out the school's address: "/courses/101/files/5".
+  for (const [url, target] of [...map])
+    if (url.startsWith(`${ctx.origin}/`)) map.set(url.slice(ctx.origin.length), target);
   return map;
 }
 
@@ -585,7 +700,7 @@ function agentPackInput(
               name: e.name,
               size: e.size,
               contentType: e.contentType,
-              ...(e.canvasId ? { canvasId: e.canvasId } : {}),
+              ...(/^\d+$/.test(e.canvasId ?? '') ? { canvasId: e.canvasId! } : {}),
             },
           ]
         : [],

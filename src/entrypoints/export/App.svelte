@@ -63,6 +63,7 @@
       };
     });
   const controller = new AbortController();
+  const transcripts = new AbortController();
 
   const fraction = (c: CourseState) => (c.total ? (c.done + c.failed) / c.total : 0);
   const active = $derived(courses.find((c) => c.phase === 'planning' || c.phase === 'saving'));
@@ -145,9 +146,11 @@
           origin,
           courseIds,
           onlyNew,
+          quiet,
           allowFolder,
           ...(csrfToken ? { csrfToken } : {}),
           signal: controller.signal,
+          skipTranscripts: transcripts.signal,
           onChange: track,
         }),
       )
@@ -259,7 +262,14 @@
     {/if}
 
     {#if running}
-      <Progress {courses} {active} {secondsLeft} {stopping} onStop={stop} />
+      <Progress
+        {courses}
+        {active}
+        {secondsLeft}
+        {stopping}
+        onStop={stop}
+        onSkipTranscripts={() => transcripts.abort()}
+      />
     {:else if only && (only.outcome === 'failed' || only.outcome === 'cancelled')}
       <NotSaved course={only} />
     {:else if only?.how.profile === 'study'}

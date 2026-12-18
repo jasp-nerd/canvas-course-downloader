@@ -1,6 +1,8 @@
 // The course model an export builds before anything is written: every file to
 // fetch, every document to render, and everything that couldn't be captured.
 
+import type { FileRoute } from '../canvas/client';
+
 export const CONTENT_TYPES = [
   'files',
   'pages',
@@ -27,6 +29,13 @@ export interface ExportOptions {
   extensionVersion: string;
 }
 
+/** The Canvas page a file was found on, so people can go there when it can't be saved. */
+export interface FoundIn {
+  /** e.g. "Page: Week 3" or "Discussion reply: Questions, by Sam". */
+  label: string;
+  url: string;
+}
+
 interface EntryBase {
   /** Folder from the course root, "" or ending in "/", e.g. "Files/Lectures/". */
   folder: string;
@@ -44,11 +53,18 @@ export interface RemoteEntry extends EntryBase {
   modifiedAt: string;
   /** Canvas's updated_at, which v2 recorded; only for comparing with v2's records. */
   canvasUpdatedAt?: string;
+  /** Canvas's id, or a name for a video that isn't a file there. */
   canvasId?: string;
   /** Set when the file was linked from another course. */
   sourceCourseId?: string;
+  /** Set for files linked or embedded in course text. */
+  foundIn?: FoundIn;
   /** Every Canvas URL spelling of a media embed that should link to this file. */
   mediaKeys?: string[];
+  /** For a recording from another tool: the Canvas pages and module items that show it. */
+  shownOn?: string[];
+  /** For a recording from another tool: how its file is fetched. */
+  route?: FileRoute;
 }
 
 /** A page we generate from Canvas content (HTML or Markdown at the end). */
@@ -58,6 +74,8 @@ export interface DocumentEntry extends EntryBase {
   bodyHtml: string;
   /** Canvas URLs that should link to this document in other documents. */
   canvasUrls: string[];
+  /** For a transcript: the addresses of its video, which get a link to it in other documents. */
+  transcriptOf?: string[];
   /** For assignments and quizzes: the due date and points, used by study packs. */
   dueAt?: string;
   points?: number;
@@ -70,6 +88,12 @@ export interface DocumentEntry extends EntryBase {
 export interface TextEntry extends EntryBase {
   kind: 'text';
   content: string;
+  /** For transcripts of recordings: the same words to read, about a minute each. */
+  spoken?: { time: string; text: string }[];
+  /** The extension wrote them down itself, so they can be wrong. */
+  automatic?: boolean;
+  /** For a recording in another tool: the Canvas pages and module items that show it. */
+  shownOn?: string[];
 }
 
 export type Entry = RemoteEntry | DocumentEntry | TextEntry;
@@ -81,6 +105,8 @@ export interface NotCaptured {
   url: string;
   status: string;
   sourceCourseId?: string;
+  /** The Canvas page that links to it. */
+  page?: string;
 }
 
 export interface ExportCounts {
@@ -109,6 +135,8 @@ export interface PlannedFile {
         modifiedAt: string;
         /** Saved before, but changed on Canvas since. */
         changed?: boolean;
+        foundIn?: FoundIn;
+        route?: FileRoute;
       }
     | {
         kind: 'text';
@@ -140,9 +168,17 @@ export interface ExportPlan {
 /** What earlier exports of this course saved, for exporting only what's new. */
 export interface PreviousExport {
   /** By Canvas file id. */
-  files: Record<string, { size: number; modifiedAt: string }>;
+  files: Record<
+    string,
+    { size: number; modifiedAt: string; path?: string; folder?: true; earlier?: string[] }
+  >;
   /** v2's records, by "<folder><name>": { m: modified, s: size }, or a bare timestamp. */
   legacy: Record<string, { m?: string; s?: number } | number>;
+  /**
+   * New files go into the folder with the earlier ones, so pages can link to those too.
+   * Changed files go next to their old versions, with this date in their name.
+   */
+  inPlace?: { date: string };
   /** When it was last exported (ms); 0 or left out when unknown, as for v2. */
   savedAt?: number;
 }

@@ -18,6 +18,7 @@ Open the settings from the toolbar button, or from **Change** in the course pick
 | Download new files automatically | When you open Canvas, save new files from courses you downloaded before |
 | Pages, assignments and discussions as | Web pages (HTML) or Markdown |
 | Skip | Videos, and files larger than a size you set |
+| Write down what's said | Makes transcripts for videos without captions, on your own computer |
 
 ## Supported content
 
@@ -32,8 +33,11 @@ Open the settings from the toolbar button, or from **Change** in the course pick
 | Syllabus | The syllabus page |
 | Grades | Students: `Grades.csv` with your scores and the class statistics Canvas shows. Teachers/TAs: `Gradebook.csv` (every student × assignment) and a `Students.csv` roster |
 | Submissions | Teachers/TAs: every student's work, all attempts, in per-student folders, with a `_grades.csv` per assignment and rubric feedback. Students: your own submissions and feedback |
-| Quizzes | Quiz details for everyone. Teachers/TAs: the questions with the answer key, and every student's score. Students: your score and, when the teacher allows it, your answers |
+| Quizzes | Classic and New Quizzes. Teachers/TAs: the questions with the answer key, and from classic quizzes every student's score. Students: your score and, when the teacher allows it, your answers |
 | Linked files | Files and Canvas videos embedded in pages, assignments, announcements, discussions and the syllabus that aren't in the Files tab, including files linked from another course when Canvas allows it. They're saved even when you don't save the pages they're in |
+| Lecture recordings | Recordings on Panopto, Canvas Studio, Kaltura, YuJa, Echo360, Zoom and Vimeo that the course links to or shows, and a course's whole Panopto folder: the video, also when its download button is off, and the captions as `.srt` and as a page to search. From Vimeo only the captions. At most 10 GB of video per course |
+| Reading lists | Lists in Talis, Leganto and Keylinks: every title, link and note, and from Talis a `.ris` file for Zotero or EndNote |
+| Transcripts | What's said in Canvas videos without captions, written down on your own computer: always in study packs, in other downloads when you turn it on |
 | Canvas media | Videos and audio uploaded or recorded in the Canvas editor, at the best quality Canvas offers, with captions as `.srt`. Saved pages play them offline |
 
 Anything that couldn't be saved is listed, with the reason, on the overview page and in `_inaccessible_links.csv` (links) or `_download_errors.csv` (downloads).
@@ -61,6 +65,8 @@ Course Name/
 ├── Modules/                       # files only found in modules
 ├── Extracted_Files/               # files linked inside pages
 ├── Media/                         # Canvas videos and audio, with captions
+├── Recordings/                    # lecture recordings from other tools, with transcripts
+├── Reading lists/
 ├── Modules.html
 ├── Syllabus.html
 ├── Grades.csv                     # student
@@ -87,7 +93,7 @@ Requests run in parallel. Canvas reports how much of its rate limit is left, and
 
 ## Known limitations
 
-- Videos in third-party tools (Canvas Studio, Panopto, Kaltura, YuJa, Echo360, Vimeo, Zoom, Microsoft Stream) live behind that tool's own login, so they can't be downloaded. Only media uploaded through Canvas's own editor is saved. YouTube links are kept as links
+- Vimeo videos come without the video, and so do recordings their tool keeps no file of. Then you get the captions, if it has them. Microsoft Stream and Mediasite aren't supported, and YouTube links are kept as links
 - You must be logged into Canvas. There's no API-token or headless mode
 - Saved pages are clean copies of the content, not pixel-perfect copies of the Canvas layout
 - Choosing a folder to save into needs Chrome or Edge; Firefox and Brave save to Downloads

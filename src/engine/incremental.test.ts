@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { files as mockFiles, findCourse } from '../../e2e/mock-canvas/data';
+import { files as mockFiles, findCourse, LINKING_COURSE } from '../../e2e/mock-canvas/data';
 import { startMockCanvas, type MockCanvas } from '../../e2e/mock-canvas/server';
 import { mockFetch } from '../../tests/support/mock-fetch';
 import { createCanvasClient } from '../canvas/client';
@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 afterAll(() => mock.close());
 
-const plan = (onlyNew?: PreviousExport) =>
+const plan = (onlyNew?: PreviousExport, courseId = '101') =>
   planCourseExport({
     canvas: createCanvasClient({
       origin: ORIGIN,
@@ -22,7 +22,7 @@ const plan = (onlyNew?: PreviousExport) =>
       sleep: () => Promise.resolve(),
     }),
     origin: ORIGIN,
-    courseId: '101',
+    courseId,
     options: exportOptionsFrom({}, 'test'),
     onlyNew,
   });
@@ -32,7 +32,12 @@ const savedFrom = (p: ExportPlan): PreviousExport['files'] =>
   Object.fromEntries(
     p.files.flatMap((f) =>
       f.source.kind === 'remote' && f.source.canvasId
-        ? [[f.source.canvasId, { size: f.source.size, modifiedAt: f.source.modifiedAt }]]
+        ? [
+            [
+              f.source.canvasId,
+              { path: f.path, size: f.source.size, modifiedAt: f.source.modifiedAt },
+            ],
+          ]
         : [],
     ),
   );
@@ -55,6 +60,42 @@ describe('exporting only what is new', () => {
     expect(manifest.counts.skippedIncremental).toBe(24);
     // Nothing changed on Canvas: written again, but nothing to list as new.
     expect(again.files.filter((f) => f.news)).toEqual([]);
+  });
+
+  it('links pages to the files saved before when they share a folder, and to Canvas otherwise', async () => {
+    const pages = (p: ExportPlan) =>
+      p.files.flatMap((f) =>
+        f.source.kind === 'text' && /^[A-Z]\w+\/.*\.html$/.test(f.path)
+          ? [[f.path, f.source.content]]
+          : [],
+      );
+    const linking = String(LINKING_COURSE);
+    const full = await plan(undefined, linking);
+    const files = savedFrom(full);
+    for (const saved of Object.values(files)) saved.folder = true;
+    expect(
+      pages(await plan({ files, legacy: {}, inPlace: { date: '2026-12-18' } }, linking)),
+    ).toEqual(pages(full));
+    // Saved into a ZIP, or before 3.0.2, which didn't say where.
+    for (const saved of Object.values(files)) delete saved.folder;
+    expect(
+      pages(await plan({ files, legacy: {}, inPlace: { date: '2026-12-18' } }, linking)),
+    ).not.toEqual(pages(full));
+  });
+
+  it('never writes over a file saved into the folder before', async () => {
+    const saved = savedFrom(await plan());
+    for (const f of Object.values(saved)) f.folder = true;
+    const lecture2 = saved['101003']!.path!;
+    // Changed on Canvas; and a file whose first version a new file is named like.
+    saved['101002'] = { ...saved['101002']!, size: 1 };
+    saved['999'] = { ...saved['101003']!, path: 'Files/Lectures/x.pdf', earlier: [lecture2] };
+    delete saved['101003'];
+    const again = await plan({ files: saved, legacy: {}, inPlace: { date: '2026-12-18' } });
+    expect(remote(again).map((f) => f.path)).toEqual([
+      'Files/Lectures/Lecture 01 - What is psychology- (updated 2026-12-18).pdf',
+      lecture2.replace('.pdf', ' (2).pdf'),
+    ]);
   });
 
   it("flags what's new for the receipt: new and changed files, and documents Canvas changed since", async () => {

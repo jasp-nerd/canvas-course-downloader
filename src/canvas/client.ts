@@ -9,6 +9,14 @@
 // the student's own Canvas pages. (A formula computed from the header alone
 // overshoots: requests still in transit aren't in Canvas's count yet.)
 
+/** How a recording from another tool is fetched, which `withToolFiles` takes care of. */
+export interface FileRoute {
+  /** "anyone" when the address alone is enough, or a page of the tool whose script fetches it. */
+  via: string;
+  /** The sound, when the tool keeps it in a file of its own, to join with the picture. */
+  sound?: string;
+}
+
 export type CanvasErrorKind = 'throttled' | 'transient' | 'session' | 'permanent' | 'aborted';
 
 export class CanvasError extends Error {
@@ -21,6 +29,10 @@ export class CanvasError extends Error {
     this.name = 'CanvasError';
   }
 }
+
+/** Signed out or cancelled: the export can't go on, so the error mustn't be passed over. */
+export const isFatal = (error: unknown): error is CanvasError =>
+  error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted');
 
 export interface CanvasClientOptions {
   /** e.g. "https://school.instructure.com" */
@@ -48,6 +60,45 @@ export function nextPageUrl(link: string | null): string | null {
     if (m) return m[1]!;
   }
   return null;
+}
+
+/** Aborts `controller` when `signal` does. (AbortSignal.any needs Chrome 116.) Returns the undo. */
+function follow(signal: AbortSignal | undefined, controller: AbortController): () => void {
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort);
+  return () => signal?.removeEventListener('abort', abort);
+}
+
+/** The same response, calling `done` once its body has been read to the end, failed or been cancelled. */
+function whenRead(res: Response, done: () => void): Response {
+  if (!res.body) {
+    done();
+    return res;
+  }
+  const reader = res.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done: end, value } = await reader.read();
+        if (!end) return controller.enqueue(value);
+        done();
+        controller.close();
+      } catch (error) {
+        done();
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      done();
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
 }
 
 export function createCanvasClient(options: CanvasClientOptions) {
@@ -120,16 +171,23 @@ export function createCanvasClient(options: CanvasClientOptions) {
       // The timeout covers waiting for headers only; a large file may stream for minutes.
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+      let unfollow = follow(options.signal, timeout);
       try {
         const res = await doFetch(url, {
           credentials: 'include',
-          headers: { Accept: expect === 'json' ? 'application/json' : '*/*' },
-          signal: AbortSignal.any([timeout.signal, ...(options.signal ? [options.signal] : [])]),
+          // Canvas answers 400 to a page request that accepts anything.
+          headers: { Accept: { json: 'application/json', html: 'text/html', body: '*/*' }[expect] },
+          signal: timeout.signal,
         });
         clearTimeout(timer);
         const header = res.headers.get('x-rate-limit-remaining');
         remaining = header === null ? null : Number(header);
-        if (expect === 'body' && res.ok) return { data: null, link: null, response: res };
+        if (expect === 'body' && res.ok) {
+          // Stopping the export must also stop a file that is still streaming.
+          const stop = unfollow;
+          unfollow = () => {};
+          return { data: null, link: null, response: whenRead(res, stop) };
+        }
         const body = await res.text();
 
         if (res.status === 429 || (res.status === 403 && /Rate Limit Exceeded/i.test(body))) {
@@ -170,6 +228,7 @@ export function createCanvasClient(options: CanvasClientOptions) {
         await sleep(random() * Math.min(30, 2 ** (transients - 1)) * 1000);
       } finally {
         clearTimeout(timer);
+        unfollow();
         release(remaining);
       }
     }
@@ -192,9 +251,10 @@ export function createCanvasClient(options: CanvasClientOptions) {
     /**
      * A file body as a streaming Response. The request counts against Canvas's
      * rate limit only until the headers arrive, so long downloads don't hold
-     * back API calls.
+     * back API calls. A `route` is for recordings in other tools, which only
+     * `withToolFiles` knows how to fetch.
      */
-    async download(url: string): Promise<Response> {
+    async download(url: string, _route?: FileRoute): Promise<Response> {
       return (await request(url, 'body')).response!;
     },
 

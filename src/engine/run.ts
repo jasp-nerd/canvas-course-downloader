@@ -1,6 +1,6 @@
 // Writes a planned export to a sink: fetches file bodies in parallel, keeps a
 // ZIP's entries in order, and records every file that couldn't be saved.
-import { CanvasError, type CanvasClient } from '../canvas/client';
+import { CanvasError, isFatal, type CanvasClient } from '../canvas/client';
 import { isWebPageInstead, NOT_A_FILE } from '../sinks/downloads';
 import type { FileSink, SinkFailure } from '../sinks/types';
 import { csvRow } from './render';
@@ -68,7 +68,7 @@ export async function runExport(plan: ExportPlan, options: RunOptions): Promise<
   async function fetchBody(file: PlannedFile, buffer: boolean): Promise<Body> {
     if (file.source.kind === 'text') return { ok: true, data: encoder.encode(file.source.content) };
     try {
-      const res = await canvas.download(file.source.url);
+      const res = await canvas.download(file.source.url, file.source.route);
       if (isWebPageInstead(file.path, file.source.contentType, res.headers.get('content-type'))) {
         void res.body?.cancel().catch(() => {});
         return { ok: false, reason: NOT_A_FILE };
@@ -76,8 +76,7 @@ export async function runExport(plan: ExportPlan, options: RunOptions): Promise<
       if (!buffer || !res.body) return { ok: true, data: res.body ?? new Uint8Array() };
       return { ok: true, data: new Uint8Array(await res.arrayBuffer()) };
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
       return { ok: false, reason: reasonOf(error) };
     }
   }
@@ -101,7 +100,8 @@ export async function runExport(plan: ExportPlan, options: RunOptions): Promise<
               ? file.source.size
               : 0;
       } catch (error) {
-        if (signal?.aborted) throw error;
+        // A ZIP that fails (a full disk) takes no more files, so the export can't go on.
+        if (signal?.aborted || sink.ordered) throw error;
         failed.push({ path: file.path, reason: reasonOf(error) });
         progress.failed++;
       }
@@ -167,7 +167,9 @@ export async function runExport(plan: ExportPlan, options: RunOptions): Promise<
         while (next < files.length) {
           if (signal?.aborted) throw new CanvasError('aborted', '');
           const file = files[next++]!;
-          if (file.source.kind === 'remote' && sink.writeUrl) await passUrl(file, file.source.url);
+          // Recordings from other tools need their own way of fetching.
+          if (file.source.kind === 'remote' && !file.source.route && sink.writeUrl)
+            await passUrl(file, file.source.url);
           else await write(file, await fetchBody(file, false));
         }
       };

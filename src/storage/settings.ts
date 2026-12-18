@@ -7,6 +7,8 @@ import { AI_TARGETS, type AiTargetId } from '../export/study-pack';
 export interface Settings extends Required<Omit<StoredSettings, 'contentTypes'>> {
   contentTypes: NonNullable<StoredSettings['contentTypes']>;
   zipMode: boolean;
+  /** Write down what's said in videos without captions; study packs always do. */
+  transcripts: boolean;
   /** Folder inside Downloads (or the chosen folder) to save into, "" for none. */
   folderPrefix: string;
   /** Downloads, or a folder the user chose (Chromium; the handle is in IndexedDB). */
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   excludeVideos: false,
   maxFileSizeMB: 0,
   zipMode: true,
+  transcripts: false,
   folderPrefix: '',
   saveTo: 'downloads',
   conflictAction: 'uniquify',
