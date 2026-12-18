@@ -2,7 +2,7 @@
 // that each miss something: JSON has the order and the sections, CSV the type
 // and the teacher's note of every reading, RIS the authors and links.
 import type { ToolPage } from './page';
-import type { Reading, ReadingList, ReadingSection } from './reading-list';
+import type { Reading, ReadingBlock, ReadingList, ReadingSection } from './reading-list';
 
 /** Sections and loose notes each take a request; no real list has this many. */
 const MAX_PARTS = 150;
@@ -60,11 +60,6 @@ export async function talisReadingList(input: {
   const readings = readingsById(input.csv, input.ris);
 
   async function section(about: Rdf[string]): Promise<ReadingSection> {
-    const out: ReadingSection = {
-      name: about[NAME]?.[0]?.value.trim() ?? '',
-      readings: [],
-      sections: [],
-    };
     const inOrder = Object.entries(about)
       .filter(([key]) => key.startsWith(ORDER))
       .sort(([a], [b]) => Number(a.slice(ORDER.length)) - Number(b.slice(ORDER.length)))
@@ -73,22 +68,21 @@ export async function talisReadingList(input: {
         return found ? [{ kind: found[1] as 'sections' | 'items', id: found[2]! }] : [];
       });
     const parts = await Promise.all(
-      inOrder.map(async ({ kind, id }) => {
+      inOrder.map(async ({ kind, id }): Promise<ReadingBlock[]> => {
         const reading = kind === 'items' ? readings.get(id.toLowerCase()) : undefined;
-        if (reading) return { reading };
+        if (reading) return [{ reading }];
         // Not in the CSV: a section, or a paragraph between the readings.
         const inside = subject(await input.part(kind, id), id);
-        if (!inside) return {};
-        return kind === 'sections'
-          ? { section: await section(inside) }
-          : { note: inside[NOTE]?.[0]?.value };
+        if (kind === 'sections') return inside ? [{ section: await section(inside) }] : [];
+        const noteHtml = inside?.[NOTE]?.[0]?.value;
+        return noteHtml ? [{ noteHtml }] : [];
       }),
     );
-    out.readings = parts.flatMap((p) => p.reading ?? []);
-    out.sections = parts.flatMap((p) => p.section ?? []);
-    const notes = [about[DESCRIPTION]?.[0]?.value, ...parts.map((p) => p.note)];
-    const noteHtml = notes.filter(Boolean).join('\n');
-    return noteHtml ? { ...out, noteHtml } : out;
+    const description = about[DESCRIPTION]?.[0]?.value;
+    return {
+      name: about[NAME]?.[0]?.value.trim() ?? '',
+      contents: [...(description ? [{ noteHtml: description }] : []), ...parts.flat()],
+    };
   }
 
   const root = Object.entries(JSON.parse(input.root) as Rdf).find(([uri]) =>

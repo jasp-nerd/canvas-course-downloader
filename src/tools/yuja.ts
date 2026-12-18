@@ -27,11 +27,11 @@ export const yuja: RecordingService = {
   shown(url) {
     const part = (name: string) => url.searchParams.get(name) ?? '';
     return /\/(Video|Watch)\b/.test(url.pathname) && part('v')
-      ? { recording: [part('v'), part('node'), part('a')].join('-') }
+      ? { recording: [part('v'), part('node'), part('a')].join('/') }
       : null;
   },
   async read(page, id) {
-    const [video = '', node = '', a = ''] = id.split('-');
+    const [video = '', node = '', a = ''] = id.split('/');
     const answer = parseJson<Video>(
       await page.get({
         path: '/P/Data/VideoJSON',

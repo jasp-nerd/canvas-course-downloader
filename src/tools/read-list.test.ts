@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { ToolPage } from './page';
 import { readReadingList } from './read-list';
-import type { ReadingList } from './reading-list';
+import { countReadings, type ReadingList, type ReadingSection } from './reading-list';
 
 /** A tool's page that answers from a table, by path without its query. */
 function page(address: string, answers: Record<string, unknown>): ToolPage {
@@ -26,18 +26,28 @@ function page(address: string, answers: Record<string, unknown>): ToolPage {
   return self;
 }
 
+/** A section's contents in order: readings, notes, and how many readings a subsection has. */
+const lines = (s: ReadingSection) =>
+  s.contents.map((b) =>
+    'reading' in b
+      ? [b.reading.title, b.reading.type, b.reading.authors?.join('; ')]
+          .concat(
+            b.reading.details?.join(', '),
+            b.reading.note ?? b.reading.noteHtml,
+            b.reading.url,
+          )
+          .filter(Boolean)
+          .join(' | ')
+      : 'section' in b
+        ? `> ${b.section.name}: ${countReadings(b.section)}`
+        : `note: ${b.noteHtml}`,
+  );
 const outline = (list: ReadingList | null) =>
   list && {
     name: list.name,
-    sections: list.sections.map((s) => [
-      s.name,
-      ...s.readings.map((r) =>
-        [r.title, r.type, r.authors?.join('; '), r.details?.join(', '), r.note ?? r.noteHtml, r.url]
-          .filter(Boolean)
-          .join(' | '),
-      ),
-      ...s.sections.map((inside) => `> ${inside.name}: ${inside.readings.length}`),
-    ]),
+    sections: list.contents.flatMap((b) =>
+      'section' in b ? [[b.section.name, ...lines(b.section)]] : [],
+    ),
   };
 
 const ID = '00000000-1111-2222-3333-444444444444';
@@ -108,7 +118,9 @@ it('reads a Leganto list, with notes to students and without hidden readings', a
                   secondaryType: 'CR',
                   dc: { title: 'On sets /', creator: 'Doe, Jane,', doi: '10.1000/1', date: '2020' },
                 },
-                { order: 0, secondaryType: 'NOTE', dc: { rlterms_note: '<p>Read both.</p>' } },
+                // A teacher's note between two readings stays between them.
+                { order: 3, secondaryType: 'NOTE', dc: { rlterms_note: '<p>Then this.</p>' } },
+                { order: 4, dc: { title: 'On sums' } },
               ],
             },
           ],
@@ -125,11 +137,12 @@ it('reads a Leganto list, with notes to students and without hidden readings', a
       [
         'Week 1',
         'On sets | Article | Doe, Jane | 2020 | <p>Only page 3</p> | https://doi.org/10.1000/1',
+        'note: <p>Then this.</p>',
+        'On sums',
         '> Extra: 1',
       ],
     ],
   });
-  expect(list?.sections[0]?.noteHtml).toBe('<p>Read both.</p>');
 });
 
 it('reads a Keylinks list without the note for staff', async () => {

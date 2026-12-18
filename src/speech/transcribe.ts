@@ -51,6 +51,11 @@ const TRIAL_PIECES = 6;
 const SURE = 0.75;
 /** Fewer words than this isn't a lecture. */
 const MIN_WORDS = 12;
+/** A piece takes seconds; a worker that stays silent this long has stopped. */
+const DEADLINE = 5 * 60 * 1000;
+
+/** The speech model failed, not one recording: the next recording will likely fail too. */
+export class SpeechModelError extends Error {}
 
 const certainty = (words: SpokenWord[]) =>
   words.reduce((sum, w) => sum + w.probability, 0) / (words.length || 1);
@@ -138,41 +143,62 @@ export function createTranscriber(): Transcriber {
   const size = memory < 4 ? 1 : Math.min(3, Math.max(1, navigator.hardwareConcurrency >> 1));
   const workers: Worker[] = [];
   const free: Worker[] = [];
-  const waiting: ((worker: Worker) => void)[] = [];
+  const waiting: { resolve: (worker: Worker) => void; reject: (error: Error) => void }[] = [];
+  /** Requests the workers are on, ended when the model is closed. */
+  const asked = new Set<(error: Error) => void>();
   let lastId = 0;
 
+  const start = () => {
+    const worker = new Worker(browser.runtime.getURL('/speech-worker.js'));
+    workers.push(worker);
+    return worker;
+  };
   const take = (): Promise<Worker> => {
     const idle = free.pop();
     if (idle) return Promise.resolve(idle);
-    if (workers.length < size) {
-      const worker = new Worker(browser.runtime.getURL('/speech-worker.js'));
-      workers.push(worker);
-      return Promise.resolve(worker);
-    }
-    return new Promise((resolve) => waiting.push(resolve));
+    if (workers.length < size) return Promise.resolve(start());
+    return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
   };
-  const giveBack = (worker: Worker) => {
+  // A worker that stopped is let go of, and whoever waits gets a new one.
+  const giveBack = (worker: Worker, stopped: boolean) => {
+    if (!workers.includes(worker)) return; // Closed in the meantime.
+    if (stopped) {
+      worker.terminate();
+      workers.splice(workers.indexOf(worker), 1);
+    }
     const next = waiting.shift();
-    if (next) next(worker);
-    else free.push(worker);
+    if (next) next.resolve(stopped ? start() : worker);
+    else if (!stopped) free.push(worker);
   };
 
   async function listen(sound: Float32Array<ArrayBuffer>, language: string): Promise<Transcript> {
     const worker = await take();
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let end: ((error: Error) => void) | undefined;
     try {
-      return await new Promise((resolve, reject) => {
+      return await new Promise<Transcript>((resolve, reject) => {
         const id = ++lastId;
+        end = reject;
+        asked.add(reject);
+        const stop = (message: string) => {
+          stopped = true;
+          reject(new SpeechModelError(message));
+        };
+        timer = setTimeout(() => stop('The speech worker stopped answering'), DEADLINE);
         worker.onmessage = (event: MessageEvent<SpeechAnswer>) => {
           if (event.data.id !== id) return;
           const { error, language = '', words = [] } = event.data;
-          if (error) reject(new Error(error));
+          if (error) reject(new SpeechModelError(error));
           else resolve({ language, words });
         };
-        worker.onerror = (event) => reject(new Error(event.message || 'The speech worker stopped'));
+        worker.onerror = (event) => stop(event.message || 'The speech worker stopped');
         worker.postMessage({ id, sound, language } satisfies SpeechRequest, [sound.buffer]);
       });
     } finally {
-      giveBack(worker);
+      clearTimeout(timer);
+      if (end) asked.delete(end);
+      giveBack(worker, stopped);
     }
   }
 
@@ -191,6 +217,7 @@ export function createTranscriber(): Transcriber {
         position += sound.length;
         // Wait for a worker before cutting more, so sound doesn't pile up.
         while (going.size >= size) await Promise.race(going);
+        if (stopped()) return;
         const work: Promise<void> = listen(sound, language)
           .then((found) => {
             heard[index] = found.words.map((w) => ({
@@ -244,6 +271,9 @@ export function createTranscriber(): Transcriber {
     close() {
       for (const worker of workers) worker.terminate();
       workers.length = free.length = 0;
+      const closed = new SpeechModelError('The speech model was closed');
+      for (const end of asked) end(closed);
+      for (const { reject } of waiting.splice(0)) reject(closed);
     },
   };
 }

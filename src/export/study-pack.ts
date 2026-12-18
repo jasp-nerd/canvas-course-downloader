@@ -16,6 +16,7 @@ import { whyNotSaved } from './course-index';
 import { sanitizeFilename } from './filenames';
 import { formatDate } from './format';
 import { htmlToMarkdown } from './markdown';
+import { isCaptionFor } from './transcript';
 
 export interface AiTarget {
   /** In the settings menu. */
@@ -201,9 +202,7 @@ export function planStudyPack(input: StudyPackInput): PlannedFile[] {
   const otherTranscripts = transcripts.filter((t) => {
     const part =
       parts.find((p) =>
-        p.files.some(
-          (f) => f.folder === t.folder && t.name.startsWith(`${f.name.replace(/\.[^.]+$/, '')}.`),
-        ),
+        p.files.some((f) => f.folder === t.folder && isCaptionFor(t.name, f.name)),
       ) ??
       parts[
         input.outline.findIndex((m) => m.items.some((i) => i.url && t.shownOn?.includes(i.url)))

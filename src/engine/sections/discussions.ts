@@ -1,5 +1,5 @@
 // Announcements and discussions: the post, the files attached to it, and the replies.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
 import { cleanCanvasHtml } from '../../export/html';
 import {
@@ -175,8 +175,7 @@ async function repliesOf(
     );
     ({ html, count } = await renderReplies(ctx, mergeRecent(thread), names, place));
   } catch (error) {
-    if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-      throw error;
+    if (isFatal(error)) throw error;
     // A 404 isn't "not found" here: Canvas answers that for anonymous discussions.
     if (failureStatus(error) === 'error') status = 'error';
   }
@@ -211,8 +210,7 @@ async function groupReplies(
       const copy = await ctx.canvas.get<Topic>(path);
       body += await repliesOf(ctx, copy, place, `Replies in ${escapeHtml(name)}`, path);
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
     }
   }
   return body;
@@ -226,14 +224,14 @@ async function readableGroups(ctx: CourseExport): Promise<Map<string, string>> {
     );
     return new Map(groups.map((g) => [String(g.id), g.name ?? 'your group']));
   } catch (error) {
-    if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-      throw error;
+    if (isFatal(error)) throw error;
     return new Map();
   }
 }
 
-// Replies are students' words and names: a teacher's copy without students keeps the post only.
-const savesReplies = (ctx: CourseExport) => !ctx.isTeacher || ctx.studentWork;
+// Replies are students' words and names: study packs, and a teacher's copy without students,
+// keep the post only.
+const savesReplies = (ctx: CourseExport) => ctx.studentWork;
 
 export async function exportAnnouncements(
   ctx: CourseExport,

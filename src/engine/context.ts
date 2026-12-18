@@ -1,5 +1,5 @@
 // State shared by the parts of one course export.
-import { CanvasError, type CanvasClient } from '../canvas/client';
+import { CanvasError, isFatal, type CanvasClient } from '../canvas/client';
 import type { NewQuizReader } from '../canvas/new-quizzes';
 import type {
   DocumentEntry,
@@ -42,7 +42,7 @@ export interface CourseExport {
   studentWork: boolean;
   options: ExportOptions;
   canvas: CanvasClient;
-  /** Missing when the page's security token isn't known. */
+  /** Reads a student's own New Quizzes; missing in tests that don't need it. */
   newQuizzes?: NewQuizReader;
   entries: Entry[];
   notCaptured: NotCaptured[];
@@ -57,6 +57,8 @@ export interface CourseExport {
   nameByUserId: Map<string, string>;
   /** Media already queued, by Canvas media id, and by every ref that resolved (or failed). */
   mediaById: Map<string, RemoteEntry>;
+  /** Media whose captions have been asked for. */
+  captionedMedia: Set<string>;
   mediaByRef: Map<string, RemoteEntry | null>;
   /** Modules in Canvas order, when modules were exported. */
   outline: ModuleOutline[];
@@ -131,6 +133,7 @@ export function newCourseExport(init: {
     sectionByUserId: new Map(),
     nameByUserId: new Map(),
     mediaById: new Map(),
+    captionedMedia: new Set(),
     mediaByRef: new Map(),
     outline: [],
     gradingWeights: [],
@@ -280,8 +283,7 @@ export async function attempt(
   try {
     await run();
   } catch (error) {
-    if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-      throw error;
+    if (isFatal(error)) throw error;
     // Canvas answers 404 for a part the course has turned off (its Pages or
     // Quizzes tab, say). Nothing is missing then, so nothing is reported.
     if (error instanceof CanvasError && error.status === 404) return;

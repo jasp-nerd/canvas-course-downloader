@@ -168,7 +168,7 @@ export interface ExportPlan {
 /** What earlier exports of this course saved, for exporting only what's new. */
 export interface PreviousExport {
   /** By Canvas file id. */
-  files: Record<string, { size: number; modifiedAt: string; path?: string; zip?: true }>;
+  files: Record<string, { size: number; modifiedAt: string; path?: string; folder?: true }>;
   /** v2's records, by "<folder><name>": { m: modified, s: size }, or a bare timestamp. */
   legacy: Record<string, { m?: string; s?: number } | number>;
   /** New files go into the folder with the earlier ones, so pages can link to those too. */

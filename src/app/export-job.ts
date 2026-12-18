@@ -321,16 +321,7 @@ export async function exportCourses(input: {
       const date = today();
       let plan: ExportPlan = await planCourseExport({
         canvas,
-        ...(input.csrfToken
-          ? {
-              newQuizzes: createNewQuizReader({
-                canvas,
-                origin: input.origin,
-                csrfToken: input.csrfToken,
-                signal: input.signal,
-              }),
-            }
-          : {}),
+        newQuizzes: createNewQuizReader({ canvas, origin: input.origin, signal: input.signal }),
         origin: input.origin,
         courseId: course.id,
         options,
@@ -546,7 +537,7 @@ export async function exportCourses(input: {
             path: f.path,
             size: f.source.size,
             modifiedAt: f.source.modifiedAt,
-            ...(settings.zipMode ? { zip: true as const } : {}),
+            ...(settings.zipMode ? {} : { folder: true as const }),
           };
         }
         await saveInventory(input.origin, course.id, {

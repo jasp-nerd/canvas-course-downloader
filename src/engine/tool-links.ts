@@ -1,7 +1,7 @@
 // What's behind the tools a course opens. Canvas's own address for one often
 // says nothing about it ("external_tools/812"), but the page it answers with
 // names the tool and where it goes, so nothing has to be opened to find out.
-import { CanvasError } from '../canvas/client';
+import { isFatal } from '../canvas/client';
 import { isReadingListTool } from '../tools/read-list';
 import { recordingAt } from '../tools/read-recording';
 import { inTurns, type CourseExport } from './context';
@@ -47,8 +47,7 @@ export async function lookUpTools(ctx: CourseExport): Promise<void> {
     try {
       known.set(url, toolOnLaunchPage(await ctx.canvas.getHtml(borderless(url))));
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
       // Closed for this user: the overview still links to it.
     }
   });

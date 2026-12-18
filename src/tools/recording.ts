@@ -19,7 +19,10 @@ export interface Recording {
   };
 }
 
-/** What an address of a service shows. */
+/**
+ * What an address of a service shows. A recording is its id, then "/" and whatever
+ * else it takes to open it, such as Vimeo's key: "123/ab12" is recording "123".
+ */
 export type Shown = { recording: string } | { folder: string };
 
 export interface RecordingService {

@@ -28,6 +28,9 @@
 - When you download only what's new, saved pages keep their links to files you already had, and videos in pages aren't downloaded again every time.
 - Canvas videos that were copied from another course are saved.
 - Equations and pictures show without internet, and Markdown copies have equations as LaTeX.
+- **Study packs leave out other students' discussion replies**, as they already did with their work and grades. Only the posts themselves go to the AI.
+- Captions are saved for a video in your Files that a page also shows.
+- "Open it in Canvas" on an assignment that's done in another tool opens Canvas, instead of the same page again.
 
 ### Changed
 

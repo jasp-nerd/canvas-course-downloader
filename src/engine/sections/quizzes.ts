@@ -1,6 +1,6 @@
 // Classic quizzes: details for everyone; teachers also get the answer key and
 // every student's score, students their own result and, when allowed, answers.
-import { CanvasError } from '../../canvas/client';
+import { CanvasError, isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
 import { cleanCanvasHtml } from '../../export/html';
 import { addDocument, addText, courseUrl, type CourseExport } from '../context';
@@ -37,9 +37,6 @@ interface QuizSubmission {
   workflow_state?: string;
 }
 
-const fatal = (error: unknown) =>
-  error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted');
-
 async function teacherSections(ctx: CourseExport, quiz: Quiz, folder: string): Promise<string> {
   let body = '';
   try {
@@ -53,7 +50,7 @@ async function teacherSections(ctx: CourseExport, quiz: Quiz, folder: string): P
         url: courseUrl(ctx, `quizzes/${quiz.id}`),
       });
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
   }
   if (!ctx.studentWork) return body;
   try {
@@ -110,7 +107,7 @@ async function teacherSections(ctx: CourseExport, quiz: Quiz, folder: string): P
     addText(ctx, folder, '_grades.csv', csv.join('\n'));
     body += table + '</tbody></table>';
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
   }
   return body;
 }
@@ -130,7 +127,7 @@ async function reviewPage(ctx: CourseExport, quiz: Quiz, attempt?: number): Prom
       await extractLinkedFiles(ctx, review, { label: `Quiz: ${quiz.title}`, url });
     return review;
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
     return '';
   }
 }
@@ -142,7 +139,7 @@ async function studentResult(ctx: CourseExport, quiz: Quiz): Promise<string> {
       per_page: '100',
     });
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
     // Concluded courses refuse the API, but the review page still opens.
     return error instanceof CanvasError && error.status === 403 ? reviewPage(ctx, quiz) : '';
   }
@@ -173,7 +170,7 @@ async function answersFromApi(ctx: CourseExport, qs: QuizSubmission): Promise<st
     );
     return renderOwnQuizAnswers(answers.quiz_submission_questions ?? []);
   } catch (error) {
-    if (fatal(error)) throw error;
+    if (isFatal(error)) throw error;
     return '';
   }
 }

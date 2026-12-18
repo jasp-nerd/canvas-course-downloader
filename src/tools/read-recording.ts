@@ -13,12 +13,14 @@ const SERVICES: RecordingService[] = [panopto, studio, kaltura, yuja, echo360, z
 /**
  * The service behind an address, the site it's on, what opens it, and the
  * recording when the address names one. Canvas opens a tool through its own
- * address, with the tool's inside it.
+ * address, with the tool's inside it; given `canvas`, only Canvas's own.
  */
-export function recordingAt(address: string) {
+export function recordingAt(address: string, canvas?: string) {
   if (!URL.canParse(address)) return null;
   const url = new URL(address);
-  const inside = /\/external_tools\/retrieve$/.test(url.pathname) && url.searchParams.get('url');
+  const launcher =
+    /\/external_tools\/retrieve$/.test(url.pathname) && (!canvas || url.origin === canvas);
+  const inside = launcher && url.searchParams.get('url');
   const at = inside && URL.canParse(inside) ? new URL(inside) : url;
   const service = /^https:$/.test(at.protocol) && SERVICES.find((s) => s.ours(at));
   if (!service) return null;

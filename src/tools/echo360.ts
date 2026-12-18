@@ -1,6 +1,7 @@
 // Echo360. Its player streams the picture and the sound as two files, which we
 // join into one video. Tried on links teachers share; lessons, as Canvas opens
 // them, should answer the same way.
+import { safeDecode } from '../export/paths';
 import { pageHtml, parseJson, type ToolPage } from './page';
 import { captionsOf, type Recording, type RecordingService } from './recording';
 import { SITES } from './sites';
@@ -82,11 +83,11 @@ export const echo360: RecordingService = {
   name: 'Echo360',
   ours: SITES.echo360,
   shown(url) {
-    const id = ADDRESS.exec(decodeURIComponent(url.pathname))?.[2];
+    const id = ADDRESS.exec(safeDecode(url.pathname))?.[2];
     return id ? { recording: id } : null;
   },
   async read(page, id) {
-    const [, kind, there] = ADDRESS.exec(decodeURIComponent(page.url.pathname)) ?? [];
+    const [, kind, there] = ADDRESS.exec(safeDecode(page.url.pathname)) ?? [];
     if (there !== id) return null;
     const lesson = kind === 'lesson';
     // Every load of the page comes with a session that gives its key once.

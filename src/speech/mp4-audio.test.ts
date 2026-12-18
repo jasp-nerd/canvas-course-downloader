@@ -19,4 +19,9 @@ it('takes the sound out of an MP4 exactly as ffmpeg does', async () => {
   expect(support('tone.aac').includes(Buffer.from(later!.data))).toBe(true);
   // Something that is not an MP4.
   expect(await readAudioTrack(new Blob([support('tone.aac')]))).toBeNull();
+  // An index that claims billions of packets is turned down, not believed.
+  const lying = Buffer.from(support('tone.mp4'));
+  for (let at = lying.indexOf('stsz'); at >= 0; at = lying.indexOf('stsz', at + 4))
+    lying.writeUInt32BE(0xfffffff0, at + 12);
+  expect(await readAudioTrack(new Blob([lying]))).toBeNull();
 });

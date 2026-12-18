@@ -15,12 +15,16 @@ export interface Reading {
   url?: string;
 }
 
+/** One thing in a section, in the teacher's order. */
+export type ReadingBlock =
+  | { reading: Reading }
+  /** Text between the readings, as HTML from the tool: sanitize before use. */
+  | { noteHtml: string }
+  | { section: ReadingSection };
+
 export interface ReadingSection {
   name: string;
-  /** Text between the readings, as HTML from the tool: sanitize before use. */
-  noteHtml?: string;
-  readings: Reading[];
-  sections: ReadingSection[];
+  contents: ReadingBlock[];
 }
 
 export interface ReadingList extends ReadingSection {
@@ -29,4 +33,7 @@ export interface ReadingList extends ReadingSection {
 }
 
 export const countReadings = (section: ReadingSection): number =>
-  section.readings.length + section.sections.reduce((n, s) => n + countReadings(s), 0);
+  section.contents.reduce(
+    (n, b) => n + ('reading' in b ? 1 : 'section' in b ? countReadings(b.section) : 0),
+    0,
+  );

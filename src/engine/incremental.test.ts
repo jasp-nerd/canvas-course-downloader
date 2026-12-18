@@ -72,8 +72,10 @@ describe('exporting only what is new', () => {
     const linking = String(LINKING_COURSE);
     const full = await plan(undefined, linking);
     const files = savedFrom(full);
+    for (const saved of Object.values(files)) saved.folder = true;
     expect(pages(await plan({ files, legacy: {}, inPlace: true }, linking))).toEqual(pages(full));
-    for (const saved of Object.values(files)) saved.zip = true;
+    // Saved into a ZIP, or before 3.0.2, which didn't say where.
+    for (const saved of Object.values(files)) delete saved.folder;
     expect(pages(await plan({ files, legacy: {}, inPlace: true }, linking))).not.toEqual(
       pages(full),
     );

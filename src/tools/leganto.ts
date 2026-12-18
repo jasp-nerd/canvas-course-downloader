@@ -70,26 +70,25 @@ const tidy = (value: string | undefined) => (value ?? '').trim().replace(/\s*[/:
 
 export function legantoReadingList(list: LegantoList, notes: LegantoNotes): ReadingList | null {
   if (!list.object?.sections) return null;
+  const note = (noteHtml: string | undefined) => (noteHtml ? [{ noteHtml }] : []);
   const root: ReadingList = {
     name: tidy(list.object.name),
-    readings: [],
-    sections: [],
-    ...(list.object.description ? { noteHtml: list.object.description } : {}),
+    contents: note(list.object.description),
   };
+  let last: ReadingSection | undefined;
   for (const s of inOrder(list.object.sections)) {
-    const loose = [s.description];
-    const section: ReadingSection = { name: tidy(s.name), readings: [], sections: [] };
+    const section: ReadingSection = { name: tidy(s.name), contents: note(s.description) };
     for (const c of inOrder(s.citations)) {
-      const dc = c.dc ?? {};
       if (c.hide) continue;
       // Text a teacher put between the readings.
-      if (c.secondaryType === 'NOTE') loose.push(dc.rlterms_note || dc.title);
-      else section.readings.push(reading(c, notes.citations?.[c.id ?? '']));
+      section.contents.push(
+        ...(c.secondaryType === 'NOTE'
+          ? note(c.dc?.rlterms_note || c.dc?.title)
+          : [{ reading: reading(c, notes.citations?.[c.id ?? '']) }]),
+      );
     }
-    const noteHtml = loose.filter(Boolean).join('\n');
-    if (noteHtml) section.noteHtml = noteHtml;
-    const parent = s.indentation ? root.sections.at(-1) : undefined;
-    (parent ?? root).sections.push(section);
+    ((s.indentation && last) || root).contents.push({ section });
+    if (!s.indentation) last = section;
   }
   return root;
 }

@@ -1,12 +1,13 @@
 // Course content every role can see: files, pages, assignments, modules and the
 // syllabus. Announcements and discussions are in discussions.ts.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
 import { cleanCanvasHtml } from '../../export/html';
 import { toolName } from '../../export/tools';
 import {
   addCanvasFile,
   addDocument,
+  courseSpace,
   courseUrl,
   failureStatus,
   noteNotCaptured,
@@ -51,29 +52,41 @@ const linked = async (ctx: CourseExport, html: string | undefined, label: string
 };
 
 /** Returns how many files the Files list had, saved or not. */
-export async function exportFiles(ctx: CourseExport): Promise<number> {
+export async function exportFiles(
+  ctx: CourseExport,
+  space = courseSpace(ctx),
+  source = 'Files',
+): Promise<number> {
   const folders = await ctx.canvas.list<{ id: string | number; full_name?: string; name?: string }>(
-    `/courses/${ctx.courseId}/folders`,
+    `${space.api}/folders`,
   );
-  const pathById = new Map(folders.map((f) => [String(f.id), f.full_name || f.name || '']));
-  const files = await ctx.canvas.list<CanvasFile>(`/courses/${ctx.courseId}/files`);
+  // Paths inside the top folder, which is "course files" in a course and "files" in a group.
+  const pathById = new Map(
+    folders.map((f) => [
+      String(f.id),
+      (f.full_name || f.name || '').replace(/^(?:course )?files(?:\/|$)/, ''),
+    ]),
+  );
+  const files = await ctx.canvas.list<CanvasFile>(`${space.api}/files`);
   for (const file of files) {
-    let folder = pathById.get(String(file.folder_id)) ?? '';
-    if (folder.startsWith('course files')) folder = folder.slice('course files'.length);
-    folder = folder.replace(/^\//, '');
-    if (folder && !folder.endsWith('/')) folder += '/';
+    const folder = pathById.get(String(file.folder_id));
     // Locked files are listed without a url; report them instead of saving a Canvas page.
     if (!file.url) {
       ctx.inaccessibleFileIds.add(String(file.id));
       noteNotCaptured(ctx, {
-        source: 'Files',
+        source,
         text: file.display_name ?? '',
-        url: courseUrl(ctx, `files/${file.id}`),
+        url: space.url(`files/${file.id}`),
         status: file.locked_for_user ? 'locked' : 'no-url',
       });
       continue;
     }
-    addCanvasFile(ctx, file, `Files/${folder}`, file.display_name ?? `file_${file.id}`);
+    addCanvasFile(
+      ctx,
+      file,
+      `${space.folder}Files/${folder ? `${folder}/` : ''}`,
+      file.display_name ?? `file_${file.id}`,
+    );
   }
   return files.length;
 }
@@ -283,11 +296,7 @@ export async function exportModules(ctx: CourseExport, pageSlugs: Set<string>): 
           }
           addCanvasFile(ctx, data, `Modules/${mod.name}/`, data.display_name || item.title);
         } catch (error) {
-          if (
-            error instanceof CanvasError &&
-            (error.kind === 'session' || error.kind === 'aborted')
-          )
-            throw error;
+          if (isFatal(error)) throw error;
         }
       }
     }
@@ -330,8 +339,7 @@ export async function exportPages(
     try {
       page = await ctx.canvas.get(`/courses/${ctx.courseId}/pages/${encodeURIComponent(slug)}`);
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
       const from = foundIn?.get(slug);
       const status = failureStatus(error);
       // A 404 for a listed page comes with the Pages tab turned off; for a link it's a lost page.
@@ -375,8 +383,7 @@ export async function frontPageSlug(ctx: CourseExport): Promise<string | undefin
   try {
     return (await ctx.canvas.get<{ url?: string }>(`/courses/${ctx.courseId}/front_page`)).url;
   } catch (error) {
-    if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-      throw error;
+    if (isFatal(error)) throw error;
     return undefined; // Most courses have none.
   }
 }
@@ -451,8 +458,7 @@ export async function listMenuTools(ctx: CourseExport): Promise<void> {
     // With the Grades page off, Canvas shows no total, and the one it calculates can be off.
     if (!tabs.some((t) => t.id === 'grades' && !t.hidden)) delete ctx.grades?.total;
   } catch (error) {
-    if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-      throw error;
+    if (isFatal(error)) throw error;
     // Only a pointer to other places: the copy itself is complete without it.
   }
 }

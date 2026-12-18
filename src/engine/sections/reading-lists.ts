@@ -1,6 +1,6 @@
 // Reading lists from the library, which open from Canvas in another system.
 // Each becomes a page in "Reading lists/", with a file for Zotero and the like.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { sanitizeFilename } from '../../export/filenames';
 import {
   countReadings,
@@ -34,8 +34,7 @@ export async function exportReadingLists(ctx: CourseExport, visit: VisitTool): P
       const list = await visit(launch, readReadingList);
       if (list) lists.set(launch, list);
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
       // The overview still names the tool and links to it.
     }
   });
@@ -79,15 +78,27 @@ function readingHtml(r: Reading): string {
     .join('');
 }
 
+/** A section in the teacher's order, with readings that follow each other in one list. */
 function sectionHtml(section: ReadingSection, level: number): string {
   const tag = `h${Math.min(level, 6)}`;
-  return [
-    section.noteHtml && cleanCanvasHtml(section.noteHtml),
-    section.readings.length && `<ul>${section.readings.map(readingHtml).join('\n')}</ul>`,
-    ...section.sections.map(
-      (s) => `<${tag}>${escapeHtml(s.name)}</${tag}>\n${sectionHtml(s, level + 1)}`,
-    ),
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const out: string[] = [];
+  let readings: string[] = [];
+  const endList = () => {
+    if (readings.length) out.push(`<ul>${readings.join('\n')}</ul>`);
+    readings = [];
+  };
+  for (const block of section.contents) {
+    if ('reading' in block) {
+      readings.push(readingHtml(block.reading));
+      continue;
+    }
+    endList();
+    out.push(
+      'noteHtml' in block
+        ? cleanCanvasHtml(block.noteHtml)
+        : `<${tag}>${escapeHtml(block.section.name)}</${tag}>\n${sectionHtml(block.section, level + 1)}`,
+    );
+  }
+  endList();
+  return out.join('\n');
 }

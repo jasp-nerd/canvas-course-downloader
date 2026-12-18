@@ -9,14 +9,14 @@ export interface SavedFile {
   size: number;
   /** Canvas modified_at (content changes), else updated_at. */
   modifiedAt: string;
-  /** It went into a ZIP, so it isn't in the course's folder. Left out before 3.0.2. */
-  zip?: true;
+  /** It was saved into the course's folder, not a ZIP. Records from before 3.0.2 don't say. */
+  folder?: true;
 }
 
 export interface CourseInventory {
   courseName: string;
   savedAt: number;
-  /** By Canvas file id, or "media-<id>" and "recording-<id>" for videos that aren't files in Canvas. */
+  /** By Canvas file id, or "media-<id>" and "recording-<service>-<id>" for videos that aren't files in Canvas. */
   files: Record<string, SavedFile>;
 }
 
@@ -70,4 +70,13 @@ export function fileChanged(
 ): boolean {
   if (saved.size && current.size && saved.size !== current.size) return true;
   return !!(saved.modifiedAt && current.modifiedAt && saved.modifiedAt !== current.modifiedAt);
+}
+
+/** Whether an earlier export saved this file as it is now. */
+export function savedBefore(
+  files: Record<string, { size?: number; modifiedAt?: string }> | undefined,
+  file: { canvasId?: string; size: number; modifiedAt: string },
+): boolean {
+  const saved = file.canvasId ? files?.[file.canvasId] : undefined;
+  return saved !== undefined && !fileChanged(saved, file);
 }

@@ -42,13 +42,22 @@ it('knows what recording an address shows, also inside a Canvas launch', () => {
     ['Kaltura', '1_ab12cd34'],
     ['Kaltura', '0_ab12cd34'],
     ['Kaltura', '1_ab12cd34'],
-    ['YuJa', '12-34-56'],
+    ['YuJa', '12/34/56'],
     ['Echo360', `${ID}5`],
     ['Zoom', `${'x'.repeat(40)}.y`],
     ['Vimeo', '123456789/ab12cd34ef'],
   ]);
   for (const other of [`${CANVAS}/courses/1/files/5`, 'https://www.youtube.com/watch?v=x', '#top'])
     expect(recordingAt(other)).toBeNull();
+  // A link in course text that only looks like Canvas's launcher opens nothing.
+  const lookalike = launch(`${PANOPTO}/Viewer.aspx?id=${ID}1`).replace(
+    CANVAS,
+    'https://elsewhere.example',
+  );
+  expect(recordingAt(lookalike, CANVAS)).toBeNull();
+  expect(recordingAt(launch(`${PANOPTO}/Viewer.aspx?id=${ID}1`), CANVAS)?.service.name).toBe(
+    'Panopto',
+  );
 });
 
 it('reads captions with and without hours, numbers and styles', () => {

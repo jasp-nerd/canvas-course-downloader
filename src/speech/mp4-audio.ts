@@ -13,6 +13,8 @@ export interface AudioTrack {
 
 /** The index of a long recording is a few MB; more than this isn't one we can read. */
 const MAX_INDEX = 128 * 1024 * 1024;
+/** Four days of sound in AAC packets; a file claiming more is broken. */
+const MAX_PACKETS = 2 ** 24;
 
 interface Box {
   type: string;
@@ -101,39 +103,61 @@ export async function readAudioTrack(file: Blob): Promise<AudioTrack | null> {
     const config = aacConfig(view, stsd);
     if (!config) continue;
 
-    const timescale = view.getUint32(mdhd.start + (view.getUint8(mdhd.start) === 1 ? 20 : 12));
+    // The index says how much follows; none of it may reach past its own box or the file.
+    const holds = (box: Box, from: number, entries: number, size: number) =>
+      box.start + from + entries * size <= box.end;
+    const v1 = view.getUint8(mdhd.start) === 1;
+    if (!holds(mdhd, v1 ? 24 : 16, 1, 0) || !holds(stts, 16, 1, 0) || !holds(stsz, 12, 1, 0))
+      continue;
+    const timescale = view.getUint32(mdhd.start + (v1 ? 20 : 12));
     const count = view.getUint32(stsz.start + 8);
     // Every AAC packet lasts as long as the first one.
     const packet = view.getUint32(stts.start + 12) / timescale;
     // A live recording keeps its packets outside the index.
     if (!count || !(packet > 0)) continue;
     const sameSize = view.getUint32(stsz.start + 4);
+    const chunks = view.getUint32(chunkTable.start + 4);
+    const runs = view.getUint32(stsc.start + 4);
+    if (
+      count > MAX_PACKETS ||
+      (sameSize ? count * sameSize > file.size : !holds(stsz, 12, count, 4)) ||
+      !holds(chunkTable, 8, chunks, stco ? 4 : 8) ||
+      !runs ||
+      !holds(stsc, 8, runs, 12)
+    )
+      continue;
     const sizeOf = (i: number) => sameSize || view.getUint32(stsz.start + 12 + i * 4);
 
     // Where each packet is: packets sit in chunks, with the picture in between.
     const offsets = new Float64Array(count);
-    const chunks = view.getUint32(chunkTable.start + 4);
-    const runs = view.getUint32(stsc.start + 4);
     let packetIndex = 0;
     let run = 0;
-    for (let chunk = 0; chunk < chunks && packetIndex < count; chunk++) {
+    let broken = false;
+    for (let chunk = 0; chunk < chunks && packetIndex < count && !broken; chunk++) {
       while (run + 1 < runs && view.getUint32(stsc.start + 8 + (run + 1) * 12) <= chunk + 1) run++;
       let offset = stco
         ? view.getUint32(chunkTable.start + 8 + chunk * 4)
         : Number(view.getBigUint64(chunkTable.start + 8 + chunk * 8));
       const inChunk = view.getUint32(stsc.start + 8 + run * 12 + 4);
       for (let i = 0; i < inChunk && packetIndex < count; i++) {
-        offsets[packetIndex] = offset;
-        offset += sizeOf(packetIndex++);
+        const size = sizeOf(packetIndex);
+        // An .aac header has 13 bits for the length, header included.
+        if (size + 7 > 0x1fff || offset + size > file.size) {
+          broken = true;
+          break;
+        }
+        offsets[packetIndex++] = offset;
+        offset += size;
       }
     }
-    const total = packetIndex;
+    // Packets the index leaves out, or puts outside the file: we can't trust the rest.
+    if (broken || packetIndex < count) continue;
 
     return {
-      seconds: total * packet,
+      seconds: count * packet,
       async piece(from, to) {
         const first = Math.max(0, Math.floor(from / packet) - 2);
-        const last = Math.min(total, Math.ceil(to / packet));
+        const last = Math.min(count, Math.ceil(to / packet));
         if (first >= last) return null;
         // Neighbouring packets are read together, and only they are read.
         const parts: Blob[] = [];

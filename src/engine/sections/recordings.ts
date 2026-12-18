@@ -1,16 +1,19 @@
 // Lecture recordings in other tools, like Panopto: the ones in course text and
 // modules, and the course's own folder there. Saves the video, as anyone who
 // may watch it can, and the tool's captions.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { sanitizeFilename } from '../../export/filenames';
 import { captionsSrt, transcriptParagraphs } from '../../export/transcript';
 import type { ToolPage, VisitTool } from '../../tools/page';
 import type { Recording, RecordingService } from '../../tools/recording';
 import { recordingAt } from '../../tools/read-recording';
 import { borderless } from '../tool-links';
+import { savedBefore } from '../../storage/inventory';
 import { addDocument, inTurns, MAX_TABS, noteNotCaptured, type CourseExport } from '../context';
+import { keepsFile } from '../options';
 import { escapeHtml } from '../render';
 import { transcriptHtml } from '../transcripts';
+import type { PreviousExport, RemoteEntry } from '../types';
 
 /** What tabs with recordings are called in course menus, for schools with an address of their own. */
 const NAMED_LIKE_ONE =
@@ -44,7 +47,7 @@ interface Found {
 export async function exportRecordings(
   ctx: CourseExport,
   visit: VisitTool,
-  { pages }: { pages: boolean },
+  options: { pages: boolean; onlyNew?: PreviousExport | undefined },
 ): Promise<void> {
   const bySite = new Map<string, Found[]>();
   /** `address` is where it goes, when `open` is one of Canvas's that doesn't say. */
@@ -61,7 +64,7 @@ export async function exportRecordings(
       known.push(one);
     }
     // Canvas's own address signs in; a bare link may not.
-    if (launch.startsWith(ctx.origin)) one.launch = launch;
+    if (onCanvas(ctx, launch)) one.launch = launch;
     one.pages.add(page);
     return one;
   };
@@ -77,14 +80,17 @@ export async function exportRecordings(
 
   const sites = [...bySite.values()];
   await inTurns(sites, MAX_TABS, (found) => readSite(ctx, visit, found));
-  save(ctx, sites.flat(), pages);
+  save(ctx, sites.flat(), options);
 }
 
 /** What was noted when its page was read is now answered. */
 const dropOtherTool = (ctx: CourseExport, links: Set<string>) =>
   (ctx.notCaptured = ctx.notCaptured.filter((n) => n.status !== 'other-tool' || !links.has(n.url)));
 
-/** "123/ab12" is "123" with the key to open it. */
+const onCanvas = (ctx: CourseExport, url: string) =>
+  URL.canParse(url) && new URL(url).origin === ctx.origin;
+
+/** "123/ab12" is recording "123" with what it takes to open it. */
 const sameRecording = (a: string, b: string) => a.split('/')[0] === b.split('/')[0];
 
 const empty = (name: string, label: string, launch: string): Found => ({
@@ -102,7 +108,7 @@ async function readSite(ctx: CourseExport, visit: VisitTool, found: Found[]) {
   let closed = 0;
   const tried = new Set<Found>();
   // Canvas's addresses first: they sign in, and then the rest often opens too.
-  const inCanvas = (f: Found) => Number(f.launch.startsWith(ctx.origin));
+  const inCanvas = (f: Found) => Number(onCanvas(ctx, f.launch));
   const next = () =>
     [...found].sort((a, b) => inCanvas(b) - inCanvas(a)).find((f) => !f.recording && !tried.has(f));
   for (let one = next(); one && closed < MAX_CLOSED && tried.size < MAX_VISITS; one = next()) {
@@ -110,7 +116,7 @@ async function readSite(ctx: CourseExport, visit: VisitTool, found: Found[]) {
     tried.add(opened);
     const read = await visit(opened.launch, (page) => readPage(page, opened, found)).catch(
       (error) => {
-        if (error instanceof CanvasError && /^(session|aborted)$/.test(error.kind)) throw error;
+        if (isFatal(error)) throw error;
         return null;
       },
     );
@@ -155,7 +161,11 @@ async function readPage(page: ToolPage, opened: Found, found: Found[]): Promise<
   return opened.recording || !opened.id ? true : null;
 }
 
-function save(ctx: CourseExport, found: Found[], pages: boolean) {
+function save(
+  ctx: CourseExport,
+  found: Found[],
+  { pages, onlyNew }: { pages: boolean; onlyNew?: PreviousExport | undefined },
+) {
   const stems = new Set<string>();
   let bytes = 0;
   for (const { recording, service, id, url, links, items, pages: shownOn, label, name } of found) {
@@ -178,22 +188,26 @@ function save(ctx: CourseExport, found: Found[], pages: boolean) {
     for (let n = 2; stems.has(stem.toLowerCase()); n++) stem = `${title} (${n})`;
     stems.add(stem.toLowerCase());
 
-    const tooMuch = recording.video && bytes + recording.video.size > MAX_BYTES;
-    const video = tooMuch ? undefined : recording.video;
+    const entry: RemoteEntry | undefined = recording.video && {
+      kind: 'remote',
+      folder: 'Recordings/',
+      name: `${stem}.mp4`,
+      ...recording.video,
+      modifiedAt: '',
+      // Not Canvas's, but as good for knowing it was saved before.
+      canvasId: `recording-${service.name.toLowerCase().replace(/ /g, '')}-${id?.split('/')[0]}`,
+      mediaKeys: [...links, ...items],
+      shownOn: [...shownOn, ...items],
+      ...(shownOn.size ? { foundIn: { label, url: [...shownOn][0]! } } : {}),
+    };
+    // What the settings skip, or an earlier export saved, isn't fetched, so it doesn't count.
+    const kept = !!entry && keepsFile(ctx.options, entry);
+    const fetched = kept && !savedBefore(onlyNew?.files, entry);
+    const tooMuch = fetched && bytes + entry.size > MAX_BYTES;
+    const video = tooMuch ? undefined : entry;
     if (video) {
-      bytes += video.size;
-      ctx.entries.push({
-        kind: 'remote',
-        folder: 'Recordings/',
-        name: `${stem}.mp4`,
-        ...video,
-        modifiedAt: '',
-        // Not Canvas's, but as good for knowing it was saved before.
-        canvasId: `recording-${id}`,
-        mediaKeys: [...links, ...items],
-        shownOn: [...shownOn, ...items],
-        ...(shownOn.size ? { foundIn: { label, url: [...shownOn][0]! } } : {}),
-      });
+      if (fetched) bytes += video.size;
+      ctx.entries.push(video);
     }
     // A study pack needs the words once, not in every language.
     const captions = pages ? recording.captions : recording.captions.slice(0, 1);
@@ -207,9 +221,10 @@ function save(ctx: CourseExport, found: Found[], pages: boolean) {
         ...(i === 0 ? { spoken, shownOn: [...shownOn, ...items] } : {}),
       });
       if (i || !pages) return;
-      const watch = video
-        ? ''
-        : `<p><a href="${escapeHtml(url)}">Watch it in ${service.name}</a></p>\n`;
+      const watch =
+        video && kept
+          ? ''
+          : `<p><a href="${escapeHtml(url)}">Watch it in ${service.name}</a></p>\n`;
       addDocument(ctx, {
         folder: 'Recordings/',
         stem: `${stem} (transcript)`,

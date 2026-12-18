@@ -186,6 +186,8 @@ export function rewriteCanvasLinks(
   html: string,
   localPaths: Map<string, string>,
   fromFolder: string,
+  /** The document's own path: a link to its own address means "open it in Canvas". */
+  self?: string,
 ): string {
   if (!html || localPaths.size === 0) return html;
   return html.replace(/(href|src)="([^"]+)"/gi, (match, attr: string, url: string) => {
@@ -201,7 +203,7 @@ export function rewriteCanvasLinks(
       (fileUrl && localPaths.get(fileUrl)) ??
       (owned && localPaths.get(owned[1]! + owned[2]!)) ??
       (mediaId && localPaths.get(`media:${decodeURIComponent(mediaId)}`));
-    return target ? `${attr}="${relativeHref(fromFolder, target)}"` : match;
+    return target && target !== self ? `${attr}="${relativeHref(fromFolder, target)}"` : match;
   });
 }
 

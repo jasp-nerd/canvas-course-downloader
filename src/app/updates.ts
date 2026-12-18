@@ -1,7 +1,7 @@
 // "What's new": compares courses saved before with what Canvas has now. Runs
 // from the content script, so it uses the page's own Canvas session.
 import { browser } from 'wxt/browser';
-import { CanvasError, type CanvasClient } from '../canvas/client';
+import { isFatal, type CanvasClient } from '../canvas/client';
 import type { CanvasFile } from '../engine/context';
 import { exportOptionsFrom, keepsFile } from '../engine/options';
 import type { ExportOptions } from '../engine/types';
@@ -132,8 +132,7 @@ export async function checkForUpdates(
         ...(all.length ? { items: all } : {}),
       });
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
     }
   }
   // What the user hid stays hidden; names that are gone are forgotten.
@@ -196,8 +195,7 @@ async function changedSince(
     try {
       found = await canvas.get(`/courses/${courseId}/${path}`, { per_page: '50', ...params });
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
       continue;
     }
     const newer = (Array.isArray(found) ? found : []).filter(

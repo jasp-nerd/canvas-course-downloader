@@ -119,6 +119,9 @@ function studentAnswer(item: NewQuizItem, result: NewQuizItemResult | undefined)
   const scored = result?.scored_data;
   const value = scored?.value;
   const shows = typeof scored?.correct === 'boolean';
+  // Only what was answered when the teacher hides what was right.
+  const against = (own: string, correct: string, mark: Dict, before = '') =>
+    shows ? compared(own, correct, isRight(mark), before) : `${before}${own || blank}`;
   switch (item.interaction_type?.slug) {
     case 'choice':
     case 'multi-answer':
@@ -130,10 +133,10 @@ function studentAnswer(item: NewQuizItem, result: NewQuizItemResult | undefined)
       const range =
         own.start != null && own.end != null ? `${text(own.start)} to ${text(own.end)}` : '';
       return ul([
-        compared(
+        against(
           escapeHtml(text(own.user_response)),
           escapeHtml(text(own.correct_answer) || range),
-          isRight(own),
+          own,
         ),
       ]);
     }
@@ -144,17 +147,17 @@ function studentAnswer(item: NewQuizItem, result: NewQuizItemResult | undefined)
       return `${end(top)}<ol>${list(value)
         .map(
           (v) =>
-            `<li>${compared(labels.get(text(v.user_responded)) ?? '', labels.get(text(v.value)) ?? '', isRight(v))}</li>`,
+            `<li>${against(labels.get(text(v.user_responded)) ?? '', labels.get(text(v.value)) ?? '', v)}</li>`,
         )
         .join('')}</ol>${end(bottom)}`;
     }
     case 'matching':
       return ul(
         list(value).map((v) =>
-          compared(
+          against(
             inline(text(v.user_responded)),
             inline(text(v.value)),
-            isRight(v),
+            v,
             `${labels.get(text(v.id)) ?? ''} → `,
           ),
         ),
@@ -177,7 +180,7 @@ function studentAnswer(item: NewQuizItem, result: NewQuizItemResult | undefined)
         list(data.blanks).map((b) => {
           const mark = dict(dict(value)[text(b.id)]);
           const { own, correct } = blankAnswer(mark, labels);
-          return compared(own, correct, isRight(mark));
+          return against(own, correct, mark);
         }),
       );
     case 'essay':

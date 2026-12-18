@@ -1,13 +1,13 @@
 // Transcripts for videos and recordings that came without captions, written by
 // the speech model in the extension. Made before files get their names, so a
 // study pack can put what's said in a lecture with the rest of its module.
-import { renderSrt, transcriptParagraphs } from '../export/transcript';
+import { isCaptionFor, renderSrt, transcriptParagraphs } from '../export/transcript';
 import type { Transcript } from '../speech/transcribe';
 import { addDocument, courseUrl, type CourseExport } from './context';
 import { keepsFile } from './options';
 import { escapeHtml } from './render';
 import type { PreviousExport, RemoteEntry } from './types';
-import { fileChanged } from '../storage/inventory';
+import { savedBefore } from '../storage/inventory';
 
 /** Fetches a file and writes down what's said in it; null when that isn't possible. */
 export type WriteTranscript = (
@@ -34,11 +34,7 @@ export async function addTranscripts(
   const stem = (name: string) => name.replace(/\.[a-z0-9]+$/i, '');
   const captions = ctx.entries.filter((e) => e.kind === 'text' && e.name.endsWith('.srt'));
   const hasCaptions = (video: RemoteEntry) =>
-    captions.some((c) => c.folder === video.folder && c.name.startsWith(`${stem(video.name)}.`));
-  const savedBefore = (video: RemoteEntry) => {
-    const saved = video.canvasId ? onlyNew?.files[video.canvasId] : undefined;
-    return saved !== undefined && !fileChanged(saved, video);
-  };
+    captions.some((c) => c.folder === video.folder && isCaptionFor(c.name, video.name));
   const videos = ctx.entries.filter(
     (e): e is RemoteEntry =>
       e.kind === 'remote' &&
@@ -47,7 +43,7 @@ export async function addTranscripts(
       e.size <= MAX_BYTES &&
       keepsFile(ctx.options, e) &&
       !hasCaptions(e) &&
-      !savedBefore(e),
+      !savedBefore(onlyNew?.files, e),
   );
   for (const [i, video] of videos.entries()) {
     const transcript = await write(video, {

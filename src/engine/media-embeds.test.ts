@@ -43,8 +43,11 @@ const canvasMedia: typeof fetch = (input) => {
           content_type: 'video/mp4',
         },
       ],
-      media_tracks: [],
+      media_tracks: [{ locale: 'nl' }],
     });
+  }
+  if (url.pathname === '/api/v1/media_objects/m-lecture5/media_tracks') {
+    return json([{ locale: 'nl', content: '1\n00:00:01,000 --> 00:00:02,000\nHallo\n' }]);
   }
   if (url.pathname === '/api/v1/media_attachments/123/media_tracks') {
     return json([
@@ -142,5 +145,7 @@ describe('a video embedded in a page', () => {
       'Files/Slides for Logic/logic-lecture5.mp4',
     ]);
     expect(videos[0]!.mediaKeys).toContain(`${ORIGIN}/media_objects_iframe/m-lecture5`);
+    // Its captions too, which only the media object has.
+    expect(ctx.entries.some((e) => e.name === 'logic-lecture5.nl.srt')).toBe(true);
   });
 });

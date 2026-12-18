@@ -7,3 +7,12 @@ export function relativeHref(fromFolder: string, toPath: string): string {
   // Spaces work as they are; these three would end the path or be decoded.
   return '../'.repeat(depth) + toPath.replace(/[%#?]/g, encodeURIComponent);
 }
+
+/** A part of an address decoded, or as it is when it isn't valid encoding (a lone "%"). */
+export function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}

@@ -60,9 +60,11 @@ export function keylinksReadingList(list: KeylinksList): ReadingList | null {
   if (!list.sections) return null;
   const section = (s: Section): ReadingSection => ({
     name: s.title?.trim() ?? '',
-    readings: byRank(s.materials).map(reading),
-    sections: byRank(s.subsections).map(section),
-    ...(s.public_note ? { noteHtml: s.public_note } : {}),
+    contents: [
+      ...(s.public_note ? [{ noteHtml: s.public_note }] : []),
+      ...byRank(s.materials).map((m) => ({ reading: reading(m) })),
+      ...byRank(s.subsections).map((inside) => ({ section: section(inside) })),
+    ],
   });
   return {
     ...section({

@@ -32,6 +32,8 @@ it('writes down videos without captions, and leaves the rest alone', async () =>
   });
   ctx.entries.push(
     video('1', 'Week 1.mp4'),
+    // Another video's, which only starts with the same name.
+    { kind: 'text', folder: 'Files/', name: 'Week 1.part 2.en.srt', content: 'by a person' },
     video('2', 'Week 2.mp4'),
     { kind: 'text', folder: 'Files/', name: 'Week 2.en.srt', content: 'by a person' },
     video('3', 'Week 3.mp4'),
@@ -51,7 +53,7 @@ it('writes down videos without captions, and leaves the rest alone', async () =>
     },
   );
   expect(asked).toEqual(['Week 1.mp4']);
-  const [captions, page] = ctx.entries.slice(5);
+  const [captions, page] = ctx.entries.slice(6);
   expect(captions).toMatchObject({
     name: 'Week 1.en.srt',
     content:

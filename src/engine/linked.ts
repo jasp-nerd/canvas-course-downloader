@@ -1,6 +1,6 @@
 // Files and media referenced inside Canvas HTML (pages, assignments,
 // announcements, discussions, quizzes, submissions, the syllabus).
-import { CanvasError } from '../canvas/client';
+import { isFatal } from '../canvas/client';
 import {
   extractMediaRefs,
   mediaFilename,
@@ -39,8 +39,7 @@ function isCanvasLink(ref: string, origin: string): boolean {
 }
 
 function rethrowFatal(error: unknown) {
-  if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-    throw error;
+  if (isFatal(error)) throw error;
 }
 
 /** Queues every /files/<id> and Canvas media embed in `html` that isn't queued yet. */
@@ -106,7 +105,7 @@ export async function extractLinkedFiles(
   const noteRecording = (link: string, name: string) => {
     const url = URL.canParse(link, ctx.origin) ? new URL(link, ctx.origin).href : '';
     const found = { name, links: [link, url], page: source.url, label: source.label };
-    if (url && recordingAt(url)) ctx.recordings.push({ ...found, launch: url });
+    if (url && recordingAt(url, ctx.origin)) ctx.recordings.push({ ...found, launch: url });
     else if (isUnnamedTool(url, ctx.origin)) ctx.unnamedTools.push({ ...found, url });
   };
   for (const link of doc.querySelectorAll('a[href]'))
@@ -209,6 +208,8 @@ async function resolveMediaUncached(
   const existing = mediaId ? ctx.mediaById.get(mediaId) : undefined;
   if (existing) {
     existing.mediaKeys = [...new Set([...(existing.mediaKeys ?? []), ...keys])];
+    // A video from the Files tab is known before any page shows it, but not its captions.
+    await saveTracks(ctx, existing, info, ref, mediaId, attachmentId);
     return existing;
   }
 
@@ -260,26 +261,38 @@ async function resolveMediaUncached(
   }
   if (mediaId) ctx.mediaById.set(mediaId, entry);
 
-  if (Array.isArray(info.media_tracks) && info.media_tracks.length && mediaId) {
-    const tracksPath = attachmentId
-      ? `/media_attachments/${attachmentId}/media_tracks`
-      : `/media_objects/${encodeURIComponent(mediaId)}/media_tracks`;
-    try {
-      const tracks = await ctx.canvas.get<{ content?: string; locale?: string; kind?: string }[]>(
-        tracksPath,
-        { ...ref.params, 'include[]': 'content' },
-      );
-      const stem = entry.name.replace(/\.[a-z0-9]+$/i, '');
-      for (const t of Array.isArray(tracks) ? tracks : []) {
-        if (!t.content) continue;
-        const tag = [t.locale, t.kind && t.kind !== 'subtitles' ? t.kind : '']
-          .filter(Boolean)
-          .join('.');
-        addText(ctx, entry.folder, `${stem}${tag ? `.${tag}` : ''}.srt`, t.content);
-      }
-    } catch (error) {
-      rethrowFatal(error);
-    }
-  }
+  await saveTracks(ctx, entry, info, ref, mediaId, attachmentId);
   return entry;
+}
+
+/** A video's captions from Canvas, saved next to it once. */
+async function saveTracks(
+  ctx: CourseExport,
+  entry: RemoteEntry,
+  info: MediaInfo,
+  ref: MediaRef,
+  mediaId: string,
+  attachmentId: string,
+): Promise<void> {
+  if (!mediaId || !info.media_tracks?.length || ctx.captionedMedia.has(mediaId)) return;
+  ctx.captionedMedia.add(mediaId);
+  const tracksPath = attachmentId
+    ? `/media_attachments/${attachmentId}/media_tracks`
+    : `/media_objects/${encodeURIComponent(mediaId)}/media_tracks`;
+  try {
+    const tracks = await ctx.canvas.get<{ content?: string; locale?: string; kind?: string }[]>(
+      tracksPath,
+      { ...ref.params, 'include[]': 'content' },
+    );
+    const stem = entry.name.replace(/\.[a-z0-9]+$/i, '');
+    for (const t of Array.isArray(tracks) ? tracks : []) {
+      if (!t.content) continue;
+      const tag = [t.locale, t.kind && t.kind !== 'subtitles' ? t.kind : '']
+        .filter(Boolean)
+        .join('.');
+      addText(ctx, entry.folder, `${stem}${tag ? `.${tag}` : ''}.srt`, t.content);
+    }
+  } catch (error) {
+    rethrowFatal(error);
+  }
 }

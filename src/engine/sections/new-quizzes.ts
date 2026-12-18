@@ -1,7 +1,8 @@
 // New Quizzes: a student's attempts with questions and answers, or the answer key
 // for teachers. To Canvas they are assignments, so the assignment's page links here.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
+import { safeDecode } from '../../export/paths';
 import {
   addCanvasFile,
   addDocument,
@@ -33,7 +34,7 @@ function savePictures(ctx: CourseExport, html: string): string {
     const [path, id] = /^\/courses\/\d+\/files\/(\d+)/.exec(img.dataset.oldLink ?? '') ?? [];
     const url = img.getAttribute('src') ?? '';
     if (!path || !id || !url.startsWith('https://')) continue;
-    const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || `picture-${id}`);
+    const name = safeDecode(new URL(url).pathname.split('/').pop() || `picture-${id}`);
     addCanvasFile(ctx, { id, url, display_name: name }, 'Extracted_Files/', name);
     img.setAttribute('src', `${ctx.origin}${path}`);
   }
@@ -71,8 +72,7 @@ export async function exportNewQuizzes(
     try {
       result = ctx.isTeacher ? await answerKey(ctx, a) : await ownAttempts(ctx, a);
     } catch (error) {
-      if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-        throw error;
+      if (isFatal(error)) throw error;
       result = 'missed';
     }
     const url = courseUrl(ctx, `assignments/${a.id}`);

@@ -1,5 +1,5 @@
 // Submissions: a student's own work, or every student's work for a teacher.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
 import { cleanCanvasHtml } from '../../export/html';
 import type { MediaRef } from '../../export/media';
@@ -88,9 +88,6 @@ const mediaRef = (mc: MediaComment | undefined): MediaRef | null =>
         title: mc.display_name ?? '',
       }
     : null;
-
-const fatal = (error: unknown) =>
-  error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted');
 
 /**
  * Writes one submission into `folder`: every attempt's files (prefixed
@@ -249,7 +246,7 @@ export async function exportOwnSubmissions(
         SUBMISSION_INCLUDES,
       );
     } catch (error) {
-      if (fatal(error)) throw error;
+      if (isFatal(error)) throw error;
       continue;
     }
     const student = s.user?.sortable_name || s.user?.name || 'You';

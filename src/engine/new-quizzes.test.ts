@@ -71,12 +71,13 @@ const kinds: [slug: string, data: object, value: unknown, correct?: boolean][] =
     { x: { correct: false, correct_answer: ['red', 'crimson'], user_response: 'blue' } },
     false,
   ],
-  // Correctness hidden by the teacher: the chosen answer isn't shown as wrong.
+  // Correctness hidden by the teacher: only what was answered, even when the scoring came along.
   [
     'choice',
     { choices: [{ id: 'a', position: 1, item_body: 'Maybe' }] },
-    { a: { user_responded: true } },
+    { a: { user_responded: true, result_score: 1 } },
   ],
+  ['numeric', {}, { user_response: '40', correct_answer: '42', result_score: 0 }],
   ['hot-spot', {}, {}],
 ];
 
@@ -93,8 +94,14 @@ function quizServers(page: string) {
         return json({ workflow_state: 'graded', submitted_at: '2026-05-01T10:00:00Z' });
       case `${ORIGIN}/api/v1/courses/1/assignments/8/submissions/self`:
         return json({ workflow_state: 'unsubmitted', submitted_at: null });
+      case `${ORIGIN}/courses/1`:
+        return Promise.resolve(
+          new Response('<input type="hidden" name="authenticity_token" value="csrf">'),
+        );
       case `${ORIGIN}/api/v1/jwts`:
-        return json({ token: 'pass' });
+        return new Headers(init?.headers).get('X-CSRF-Token') === 'csrf'
+          ? json({ token: 'pass' })
+          : Promise.resolve(new Response('{}', { status: 422 }));
       case `${LTI}/api/native/launch`:
         return json({ access_token: 't', entry_path: { workflow: 'taking', resourceId: 70 } });
       case `${LTI}/api/participant_sessions/70/results`:
@@ -135,7 +142,7 @@ function quizServers(page: string) {
   return {
     asked,
     canvas,
-    reader: createNewQuizReader({ canvas, origin: ORIGIN, csrfToken: 'csrf', fetch }),
+    reader: createNewQuizReader({ canvas, origin: ORIGIN, fetch }),
   };
 }
 
@@ -160,6 +167,7 @@ it("saves a student's New Quiz with what they answered and what was right", asyn
     ['✗ Stone', '◇ Carrot'],
     ['✗ blue (correct: red or crimson)', '(correct: red or crimson)'],
     ['• Maybe'],
+    ['40'],
     ['The answer to this kind of question is only in Canvas.'],
   ]);
 });

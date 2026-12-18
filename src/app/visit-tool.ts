@@ -100,16 +100,19 @@ export function toolVisitor(signal: AbortSignal): VisitTool {
             if (response?.ok) return await response.text();
             if (body) return null;
           }
+          // By its full address: the page can move on to another site before it answers.
           const question = {
-            path,
+            path: address.href,
             ...(body ? { body: body.toString() } : {}),
             ...(body instanceof URLSearchParams ? { form: true } : {}),
             ...(headers ? { headers } : {}),
           };
           return (await ask(() => sendMessage('toolFetch', question, tab.id))) ?? null;
         },
-        header: async (path, name) =>
-          (await ask(() => sendMessage('toolHeader', { path, name }, tab.id))) ?? null,
+        async header(path, name) {
+          const question = { path: new URL(path, page.url).href, name };
+          return (await ask(() => sendMessage('toolHeader', question, tab.id))) ?? null;
+        },
         async fetched(pattern) {
           for (const end = Date.now() + SETTLE_MS; Date.now() < end; await sleep(300)) {
             if (signal.aborted) throw new CanvasError('aborted', url);

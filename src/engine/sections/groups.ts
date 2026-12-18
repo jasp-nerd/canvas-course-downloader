@@ -1,17 +1,16 @@
 // A student's groups in the course: each has its own announcements, discussions,
 // pages and files, which the course itself never lists.
-import { CanvasError } from '../../canvas/client';
+import { CanvasError, isFatal } from '../../canvas/client';
 import { cleanCanvasHtml } from '../../export/html';
 import {
-  addCanvasFile,
   addDocument,
   failureStatus,
   noteNotCaptured,
-  type CanvasFile,
   type CourseExport,
   type Space,
 } from '../context';
 import { extractLinkedFiles } from '../linked';
+import { exportFiles } from './content';
 import { exportAnnouncements, exportDiscussions } from './discussions';
 
 interface Group {
@@ -36,8 +35,7 @@ export async function exportOwnGroups(ctx: CourseExport): Promise<void> {
       try {
         await run();
       } catch (error) {
-        if (error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted'))
-          throw error;
+        if (isFatal(error)) throw error;
         // Canvas answers 404 for a part this group doesn't have.
         if (error instanceof CanvasError && error.status === 404) return;
         noteNotCaptured(ctx, {
@@ -53,7 +51,8 @@ export async function exportOwnGroups(ctx: CourseExport): Promise<void> {
     if (contentTypes.discussions)
       await part('Discussions', 'discussion_topics', () => exportDiscussions(ctx, space));
     if (contentTypes.pages) await part('Pages', 'pages', () => exportGroupPages(ctx, space, name));
-    if (contentTypes.files) await part('Files', 'files', () => exportGroupFiles(ctx, space));
+    if (contentTypes.files)
+      await part('Files', 'files', () => exportFiles(ctx, space, `Group: ${name}`));
   }
 }
 
@@ -61,13 +60,25 @@ async function exportGroupPages(ctx: CourseExport, space: Space, name: string): 
   const pages = await ctx.canvas.list<{ url?: string }>(`${space.api}/pages`);
   for (const { url } of pages) {
     if (!url) continue;
-    const page = await ctx.canvas.get<{
+    let page: {
       url: string;
       title: string;
       body?: string;
       created_at?: string;
       updated_at?: string;
-    }>(`${space.api}/pages/${encodeURIComponent(url)}`);
+    };
+    try {
+      page = await ctx.canvas.get(`${space.api}/pages/${encodeURIComponent(url)}`);
+    } catch (error) {
+      if (isFatal(error)) throw error;
+      noteNotCaptured(ctx, {
+        source: `Group: ${name}`,
+        text: url,
+        url: space.url(`pages/${url}`),
+        status: failureStatus(error),
+      });
+      continue;
+    }
     const canvasUrl = space.url(`pages/${page.url}`);
     addDocument(ctx, {
       title: page.title,
@@ -83,24 +94,5 @@ async function exportGroupPages(ctx: CourseExport, space: Space, name: string): 
         label: `Group page: ${page.title} (${name})`,
         url: canvasUrl,
       });
-  }
-}
-
-/** Files already saved elsewhere, like the group's submissions, aren't saved again. */
-async function exportGroupFiles(ctx: CourseExport, space: Space): Promise<void> {
-  const folders = await ctx.canvas.list<{ id: string | number; full_name?: string }>(
-    `${space.api}/folders`,
-  );
-  const pathById = new Map(
-    folders.map((f) => [String(f.id), (f.full_name ?? '').replace(/^files\/?/, '')]),
-  );
-  for (const file of await ctx.canvas.list<CanvasFile>(`${space.api}/files`)) {
-    const folder = pathById.get(String(file.folder_id));
-    addCanvasFile(
-      ctx,
-      file,
-      `${space.folder}Files/${folder ? `${folder}/` : ''}`,
-      file.display_name ?? `file_${file.id}`,
-    );
   }
 }

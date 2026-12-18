@@ -1,7 +1,12 @@
 // Transcripts during a download: fetches a video, has it written down, and
 // keeps the video for a moment so saving it doesn't fetch it again.
 import { CanvasError, type CanvasClient, type FileRoute } from '../canvas/client';
-import { createTranscriber, type Transcriber, type Transcript } from '../speech/transcribe';
+import {
+  createTranscriber,
+  SpeechModelError,
+  type Transcriber,
+  type Transcript,
+} from '../speech/transcribe';
 
 /** Videos held for saving, all together. Browsers keep big ones on disk, not in memory. */
 const KEEP_MAX_BYTES = 1024 ** 3;
@@ -16,7 +21,7 @@ export function createTranscripts(stop: AbortSignal, skip: AbortSignal | undefin
   let transcriber: Transcriber | undefined;
   let kept = new Map<string, Blob>();
   let keptBytes = 0;
-  /** In a row. One odd video says nothing; two mean speech doesn't work in this browser. */
+  /** Of the speech model, in a row: one says little, two mean it doesn't work in this browser. */
   let failures = 0;
 
   return {
@@ -56,8 +61,9 @@ export function createTranscripts(stop: AbortSignal, skip: AbortSignal | undefin
         });
         failures = 0;
         return transcript;
-      } catch {
-        failures++;
+      } catch (error) {
+        // A video whose sound can't be read says nothing about the next one.
+        if (error instanceof SpeechModelError) failures++;
         return null;
       }
     },

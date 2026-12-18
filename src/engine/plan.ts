@@ -289,7 +289,7 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
   }
   if (types.linkedFiles && input.visitTool) {
     progress('Looking for lecture recordings…');
-    await exportRecordings(ctx, input.visitTool, { pages: !studyPack });
+    await exportRecordings(ctx, input.visitTool, { pages: !studyPack, onlyNew: input.onlyNew });
   }
   if (frontPage && course.default_view === 'wiki') ctx.home = courseUrl(ctx, `pages/${frontPage}`);
 
@@ -367,7 +367,7 @@ function finalize(
         news.set(e, 'updated');
       } else {
         entries.splice(i, 1);
-        if (onlyNew.inPlace && fromV3?.path && !fromV3.zip)
+        if (onlyNew.inPlace && fromV3?.path && fromV3.folder)
           alreadyThere.push({ entry: e, path: fromV3.path });
         skippedUnchanged++;
       }
@@ -422,7 +422,11 @@ function finalize(
     content: JSON.stringify(manifest, null, 2),
   });
 
-  const paths = assignPaths(entries);
+  // Files kept from before keep their names, which new ones mustn't overwrite.
+  const paths = assignPaths(
+    entries,
+    alreadyThere.map((a) => a.path),
+  );
   const localPaths = linkTargets(
     ctx,
     [...entries, ...alreadyThere.map((a) => a.entry)],
@@ -457,7 +461,12 @@ function finalize(
     if (entry.kind === 'text') return { path, source: { kind: 'text', content: entry.content } };
     const folder = path.slice(0, path.lastIndexOf('/') + 1);
     const body = convertLocalMediaEmbeds(
-      rewriteCanvasLinks(linkTranscripts(entry.bodyHtml, transcripts, path), localPaths, folder),
+      rewriteCanvasLinks(
+        linkTranscripts(entry.bodyHtml, transcripts, path),
+        localPaths,
+        folder,
+        path,
+      ),
     );
     const content =
       options.format === 'markdown'
@@ -563,7 +572,10 @@ function deadlineEvents(ctx: CourseExport, entries: Entry[]): CalendarEvent[] {
   const host = new URL(ctx.origin).host;
   const seen = new Set<string>();
   const events: CalendarEvent[] = [];
-  for (const e of entries) {
+  const dated = entries.filter((e) => e.kind === 'document' && e.dueAt);
+  // The assignment's own page names the event, whether or not its quiz was saved too.
+  dated.sort((a, b) => Number(b.folder === 'Assignments/') - Number(a.folder === 'Assignments/'));
+  for (const e of dated) {
     if (e.kind !== 'document' || !e.dueAt) continue;
     const key = `${e.title}\u0000${e.dueAt}`;
     if (seen.has(key)) continue;
@@ -592,8 +604,9 @@ const studentWorkOf = (ctx: CourseExport): ExportPlan['studentWork'] => ({
  * Safe, unique paths in entry order. Names that collide (case-insensitively, as
  * on Windows and macOS) get " (2)", " (3)", ... so nothing overwrites anything.
  */
-function assignPaths(entries: Entry[]): string[] {
-  const used = new Set<string>();
+/** A path for every entry, numbered where names meet, and never one of `taken`. */
+function assignPaths(entries: Entry[], taken: string[] = []): string[] {
+  const used = new Set(taken.map((path) => path.toLowerCase()));
   return entries.map((entry) => {
     const folder = entry.folder
       .split('/')

@@ -20,3 +20,21 @@ it('writes a ZIP in browsers where streams are not iterable', async () => {
   expect(text).toContain('a.txt');
   expect(text).toContain('streamed');
 });
+
+it('keeps the ZIP whole when a file breaks off partway, and reports that file', async () => {
+  const { stream, blob } = blobCollector();
+  const sink = zipSink(stream);
+  let reads = 0;
+  const breaking = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (reads++) throw new TypeError('network error');
+      c.enqueue(new TextEncoder().encode('first part'));
+    },
+  });
+  await sink.write('lecture.mp4', breaking, {});
+  await sink.write('after.txt', new TextEncoder().encode('still here'), {});
+  expect(await sink.close()).toEqual([{ path: 'lecture.mp4', reason: 'FILE_TOO_SHORT' }]);
+  const text = new TextDecoder('latin1').decode(await (await blob).arrayBuffer());
+  expect(text).toContain('first part');
+  expect(text).toContain('still here');
+});

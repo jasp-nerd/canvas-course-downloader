@@ -89,7 +89,9 @@ function answerLines(scope: Element, type: string): Line[] {
 /** What was chosen and what was right, marked the same way for every kind of quiz. */
 export function renderLines(lines: Line[], showsCorrectness: boolean): string {
   if (!lines.length) return '';
-  const items = lines.map(({ html, selected, correct }) => {
+  const items = lines.map(({ html, selected, correct: right }) => {
+    // What was right stays unsaid when the teacher hides it, whatever else came along.
+    const correct = showsCorrectness && right;
     if (selected && correct) return `<li style="color:#16a34a;font-weight:600">✓ ${html}</li>`;
     if (selected && showsCorrectness)
       return `<li style="color:#dc2626;font-weight:600">✗ ${html}</li>`;
