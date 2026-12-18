@@ -171,8 +171,11 @@ export interface PreviousExport {
   files: Record<string, { size: number; modifiedAt: string; path?: string; folder?: true }>;
   /** v2's records, by "<folder><name>": { m: modified, s: size }, or a bare timestamp. */
   legacy: Record<string, { m?: string; s?: number } | number>;
-  /** New files go into the folder with the earlier ones, so pages can link to those too. */
-  inPlace?: boolean;
+  /**
+   * New files go into the folder with the earlier ones, so pages can link to those too.
+   * Changed files go next to their old versions, with this date in their name.
+   */
+  inPlace?: { date: string };
   /** When it was last exported (ms); 0 or left out when unknown, as for v2. */
   savedAt?: number;
 }

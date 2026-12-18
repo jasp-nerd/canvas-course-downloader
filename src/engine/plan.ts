@@ -363,8 +363,12 @@ function finalize(
         continue;
       }
       if (fileChanged(saved, current)) {
-        changed.add(e);
-        news.set(e, 'updated');
+        const update = onlyNew.inPlace
+          ? { ...e, name: updatedName(e.name, onlyNew.inPlace.date) }
+          : e;
+        entries[i] = update;
+        changed.add(update);
+        news.set(update, 'updated');
       } else {
         entries.splice(i, 1);
         if (onlyNew.inPlace && fromV3?.path && fromV3.folder)
@@ -422,11 +426,11 @@ function finalize(
     content: JSON.stringify(manifest, null, 2),
   });
 
-  // Files kept from before keep their names, which new ones mustn't overwrite.
-  const paths = assignPaths(
-    entries,
-    alreadyThere.map((a) => a.path),
-  );
+  // Files saved into this folder before keep their names, which new ones mustn't overwrite.
+  const taken = onlyNew?.inPlace
+    ? Object.values(onlyNew.files).flatMap((f) => (f.folder && f.path ? [f.path] : []))
+    : [];
+  const paths = assignPaths(entries, taken);
   const localPaths = linkTargets(
     ctx,
     [...entries, ...alreadyThere.map((a) => a.entry)],
@@ -605,6 +609,14 @@ const studentWorkOf = (ctx: CourseExport): ExportPlan['studentWork'] => ({
  * on Windows and macOS) get " (2)", " (3)", ... so nothing overwrites anything.
  */
 /** A path for every entry, numbered where names meet, and never one of `taken`. */
+/** "Lecture 1.pdf" → "Lecture 1 (updated 2026-10-20).pdf": a changed file never overwrites the saved one. */
+function updatedName(name: string, date: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0
+    ? `${name.slice(0, dot)} (updated ${date})${name.slice(dot)}`
+    : `${name} (updated ${date})`;
+}
+
 function assignPaths(entries: Entry[], taken: string[] = []): string[] {
   const used = new Set(taken.map((path) => path.toLowerCase()));
   return entries.map((entry) => {

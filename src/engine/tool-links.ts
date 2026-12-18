@@ -60,7 +60,7 @@ export async function lookUpTools(ctx: CourseExport): Promise<void> {
     const tool = known.get(url);
     if (!tool) continue;
     const launch = borderless(url);
-    if (recordingAt(tool.address))
+    if (recordingAt(tool.address, ctx.origin))
       ctx.recordings.push({ ...found, launch, address: tool.address, links });
     else if (isReadingListTool(tool.address))
       ctx.readingLists.push({ name: found.name, url, launch });

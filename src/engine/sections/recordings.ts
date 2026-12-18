@@ -52,7 +52,7 @@ export async function exportRecordings(
   const bySite = new Map<string, Found[]>();
   /** `address` is where it goes, when `open` is one of Canvas's that doesn't say. */
   const add = (open: string, name: string, label: string, page: string, address = open) => {
-    const at = recordingAt(address);
+    const at = recordingAt(address, ctx.origin);
     const site = at?.site ?? address;
     const launch = address === open ? (at?.launch ?? open) : open;
     const known = bySite.get(site) ?? [];
@@ -75,7 +75,7 @@ export async function exportRecordings(
   }
   for (const tab of ctx.menuTools)
     // Tabs of the other services show people's own videos, not the course's.
-    if (NAMED_LIKE_ONE.test(tab.name) || recordingAt(tab.address ?? '')?.service.list)
+    if (NAMED_LIKE_ONE.test(tab.name) || recordingAt(tab.address ?? '', ctx.origin)?.service.list)
       add(borderless(tab.url), tab.name, tab.name, tab.url, tab.address);
 
   const sites = [...bySite.values()];
@@ -200,9 +200,10 @@ function save(
       shownOn: [...shownOn, ...items],
       ...(shownOn.size ? { foundIn: { label, url: [...shownOn][0]! } } : {}),
     };
-    // What the settings skip, or an earlier export saved, isn't fetched, so it doesn't count.
+    // Only videos that go into this copy count: not what the settings skip or an earlier
+    // export saved, and none in a study pack, which only has what's said in them.
     const kept = !!entry && keepsFile(ctx.options, entry);
-    const fetched = kept && !savedBefore(onlyNew?.files, entry);
+    const fetched = pages && kept && !savedBefore(onlyNew?.files, entry);
     const tooMuch = fetched && bytes + entry.size > MAX_BYTES;
     const video = tooMuch ? undefined : entry;
     if (video) {

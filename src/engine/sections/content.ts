@@ -249,7 +249,7 @@ export async function exportModules(ctx: CourseExport, pageSlugs: Set<string>): 
         });
       }
 
-      if (/^External(Url|Tool)$/.test(item.type) && target && recordingAt(address)) {
+      if (/^External(Url|Tool)$/.test(item.type) && target && recordingAt(address, ctx.origin)) {
         ctx.recordings.push({
           name: item.title,
           launch: item.type === 'ExternalUrl' ? address : toolLaunch(ctx, address),

@@ -14,6 +14,8 @@ const SETTLE_MS = 12_000;
 const STRANGER_MS = 7000;
 /** What a page is asked for can be big, or come from a slow library system. */
 const ANSWER_MS = 45_000;
+/** A piece of a file is 3 MB: a page that sends nothing for this long has stopped. */
+const PIECE_MS = 120_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** An answer from a page. A page that moves on halfway never gives one: then it's undefined. */
@@ -224,42 +226,50 @@ async function receiveFile(
 ): Promise<Response> {
   const port = browser.tabs.connect(tab, { name: FILE_PORT });
   let settle: { resolve: (part: FilePart) => void; reject: (error: Error) => void } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   port.onMessage.addListener((part: FilePart) => settle?.resolve(part));
-  const broken = () =>
-    settle?.reject(new CanvasError(signal.aborted ? 'aborted' : 'transient', url));
-  const stop = () => {
+  // However it ends, it ends once: the page is let go of and whoever waits is told.
+  let ended = false;
+  const finish = (error?: CanvasError) => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
     port.disconnect();
-    broken();
+    settle?.reject(error ?? new CanvasError(signal.aborted ? 'aborted' : 'transient', url));
     onEnd();
   };
-  port.onDisconnect.addListener(() => {
-    broken();
-    onEnd();
-  });
+  const stop = () => finish();
+  const fail = (kind: 'transient' | 'permanent', status?: number) => {
+    const error = new CanvasError(kind, url, status);
+    finish(error);
+    return error;
+  };
+  port.onDisconnect.addListener(stop);
   signal.addEventListener('abort', stop, { once: true });
   const ask = (message: string) =>
     new Promise<FilePart>((resolve, reject) => {
       settle = { resolve, reject };
+      clearTimeout(timer);
+      timer = setTimeout(stop, PIECE_MS);
       port.postMessage(message);
     });
 
   const head = await ask(url);
-  if (!('status' in head)) throw new CanvasError('transient', url);
-  if (head.status >= 400) throw new CanvasError('permanent', url, head.status);
+  if (!('status' in head)) throw fail('transient');
+  if (head.status >= 400) throw fail('permanent', head.status);
   const body = new ReadableStream<Uint8Array<ArrayBuffer>>(
     {
       async pull(controller) {
         const part = await ask('next');
-        if (!('data' in part)) throw new CanvasError('transient', url);
+        if (!('data' in part)) throw fail('transient');
         if (part.data) {
           const bytes = await fetch(`data:application/octet-stream;base64,${part.data}`);
           controller.enqueue(new Uint8Array(await bytes.arrayBuffer()));
         }
         if (!part.last) return;
-        signal.removeEventListener('abort', stop);
         controller.close();
-        port.disconnect();
-        onEnd();
+        finish();
       },
       cancel: stop,
     },

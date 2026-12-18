@@ -149,15 +149,6 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** "Lecture 1.pdf" → "Lecture 1 (updated 2026-10-20).pdf": a changed file never overwrites the saved one. */
-function updatedName(path: string, date: string): string {
-  const slash = path.lastIndexOf('/') + 1;
-  const dot = path.lastIndexOf('.');
-  return dot > slash
-    ? `${path.slice(0, dot)} (updated ${date})${path.slice(dot)}`
-    : `${path} (updated ${date})`;
-}
-
 /** A planned file's size: Canvas's number for a file, the bytes of a page we made. */
 function sizeOf(file: PlannedFile | undefined): number | undefined {
   if (!file) return undefined;
@@ -319,7 +310,7 @@ export async function exportCourses(input: {
       const hasHistory = inventory !== null || Object.keys(legacy).length > 0;
       const onlyNew = !studyPack && (settings.incrementalMode || input.onlyNew) && hasHistory;
       const date = today();
-      let plan: ExportPlan = await planCourseExport({
+      const plan: ExportPlan = await planCourseExport({
         canvas,
         newQuizzes: createNewQuizReader({ canvas, origin: input.origin, signal: input.signal }),
         origin: input.origin,
@@ -331,7 +322,7 @@ export async function exportCourses(input: {
                 files: inventory?.files ?? {},
                 legacy,
                 savedAt: inventory?.savedAt ?? 0,
-                inPlace: !settings.zipMode,
+                ...(settings.zipMode ? {} : { inPlace: { date } }),
               },
             }
           : {}),
@@ -362,16 +353,6 @@ export async function exportCourses(input: {
           : {}),
         onProgress: (message) => update(course, { message }),
       });
-      if (!settings.zipMode) {
-        plan = {
-          ...plan,
-          files: plan.files.map((f) =>
-            f.source.kind === 'remote' && f.source.changed
-              ? { ...f, path: updatedName(f.path, date) }
-              : f,
-          ),
-        };
-      }
       const pack = Boolean(studyPack);
       const byPath = new Map(plan.files.map((f) => [f.path, f]));
       const fileInfo = (path: string): FileInfo => {

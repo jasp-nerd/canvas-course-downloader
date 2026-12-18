@@ -68,11 +68,16 @@ export function transcriptParagraphs(words: Said[]): { time: string; text: strin
   }).map((paragraph) => ({ time: clock(paragraph[0]!.start), text: textOf(paragraph) }));
 }
 
-/** Whether captions belong to a video: "Lecture.srt" and "Lecture.en.srt" do to "Lecture.mp4", "Lecture.2.en.srt" doesn't. */
+/**
+ * Whether captions belong to a video: "Lecture.srt", "Lecture.en.srt" and
+ * "Lecture.en.captions.srt" do to "Lecture.mp4"; "Lecture.2.en.srt" doesn't.
+ */
 export function isCaptionFor(captions: string, video: string): boolean {
   const stem = video.replace(/\.[^.]+$/, '');
   return (
     captions.startsWith(`${stem}.`) &&
-    /^(?:[a-z]{2,3}(?:-[a-z0-9]+)?\.)?srt$/i.test(captions.slice(stem.length + 1))
+    /^(?:[a-z]{2,3}(?:-[a-z0-9]+)?\.)?(?:captions\.|descriptions\.)?srt$/i.test(
+      captions.slice(stem.length + 1),
+    )
   );
 }

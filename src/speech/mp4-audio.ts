@@ -114,7 +114,7 @@ export async function readAudioTrack(file: Blob): Promise<AudioTrack | null> {
     // Every AAC packet lasts as long as the first one.
     const packet = view.getUint32(stts.start + 12) / timescale;
     // A live recording keeps its packets outside the index.
-    if (!count || !(packet > 0)) continue;
+    if (!count || !timescale || !(packet > 0)) continue;
     const sameSize = view.getUint32(stsz.start + 4);
     const chunks = view.getUint32(chunkTable.start + 4);
     const runs = view.getUint32(stsc.start + 4);

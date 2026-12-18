@@ -100,7 +100,8 @@ export async function runExport(plan: ExportPlan, options: RunOptions): Promise<
               ? file.source.size
               : 0;
       } catch (error) {
-        if (signal?.aborted) throw error;
+        // A ZIP that fails (a full disk) takes no more files, so the export can't go on.
+        if (signal?.aborted || sink.ordered) throw error;
         failed.push({ path: file.path, reason: reasonOf(error) });
         progress.failed++;
       }

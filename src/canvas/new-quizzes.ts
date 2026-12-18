@@ -230,9 +230,11 @@ export function createNewQuizReader(input: {
       const first = await session(id);
       const attempts: NewQuizAttempt[] = [];
       let lost: Error | undefined;
-      for (const { id: of } of first.attempt_history?.length ? first.attempt_history : [{ id }]) {
+      // This attempt and the earlier ones, which the history may or may not include it in.
+      const ids = new Set([id, ...(first.attempt_history ?? []).map((a) => a.id)].map(String));
+      for (const of of ids) {
         try {
-          const attempt = await readAttempt(String(of) === String(id) ? first : await session(of));
+          const attempt = await readAttempt(of === String(id) ? first : await session(of));
           if (attempt) attempts.push(attempt);
         } catch (error) {
           // One attempt that won't open doesn't cost the others.

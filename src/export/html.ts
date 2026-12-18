@@ -1,6 +1,6 @@
 // Turning Canvas page HTML into standalone documents that work offline.
 import { inlineEquations } from './equations';
-import { relativeHref } from './paths';
+import { relativeHref, safeDecode } from './paths';
 import { sanitizeHtml, sanitizeToFragment, serializeFragment } from './sanitize';
 import { toolEmbed } from './tools';
 
@@ -202,7 +202,7 @@ export function rewriteCanvasLinks(
       localPaths.get(bare) ??
       (fileUrl && localPaths.get(fileUrl)) ??
       (owned && localPaths.get(owned[1]! + owned[2]!)) ??
-      (mediaId && localPaths.get(`media:${decodeURIComponent(mediaId)}`));
+      (mediaId && localPaths.get(`media:${safeDecode(mediaId)}`));
     return target && target !== self ? `${attr}="${relativeHref(fromFolder, target)}"` : match;
   });
 }

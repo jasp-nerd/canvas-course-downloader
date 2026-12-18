@@ -38,3 +38,21 @@ it('keeps the ZIP whole when a file breaks off partway, and reports that file', 
   expect(text).toContain('first part');
   expect(text).toContain('still here');
 });
+
+it('stops taking files when the disk is full, instead of waiting forever', async () => {
+  const full = new WritableStream<Uint8Array>({
+    write: () => Promise.reject(new DOMException('No space left', 'QuotaExceededError')),
+  });
+  const sink = zipSink(full);
+  // One after another, as the runner writes: the first is taken before the disk says no.
+  const outcomes = [];
+  for (const name of ['a.mp4', 'b.mp4', 'c.mp4'])
+    outcomes.push(
+      await sink.write(name, new Response('x'.repeat(100_000)).body!, {}).then(
+        () => 'taken',
+        () => 'refused',
+      ),
+    );
+  expect(outcomes.slice(1)).toEqual(['refused', 'refused']);
+  await sink.abort(new Error('stopped'));
+}, 2000);

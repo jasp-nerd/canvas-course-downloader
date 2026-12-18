@@ -33,7 +33,7 @@ function savePictures(ctx: CourseExport, html: string): string {
   for (const img of doc.querySelectorAll<HTMLImageElement>('img[data-old-link]')) {
     const [path, id] = /^\/courses\/\d+\/files\/(\d+)/.exec(img.dataset.oldLink ?? '') ?? [];
     const url = img.getAttribute('src') ?? '';
-    if (!path || !id || !url.startsWith('https://')) continue;
+    if (!path || !id || !url.startsWith('https://') || !URL.canParse(url)) continue;
     const name = safeDecode(new URL(url).pathname.split('/').pop() || `picture-${id}`);
     addCanvasFile(ctx, { id, url, display_name: name }, 'Extracted_Files/', name);
     img.setAttribute('src', `${ctx.origin}${path}`);

@@ -73,12 +73,29 @@ describe('exporting only what is new', () => {
     const full = await plan(undefined, linking);
     const files = savedFrom(full);
     for (const saved of Object.values(files)) saved.folder = true;
-    expect(pages(await plan({ files, legacy: {}, inPlace: true }, linking))).toEqual(pages(full));
+    expect(
+      pages(await plan({ files, legacy: {}, inPlace: { date: '2026-12-18' } }, linking)),
+    ).toEqual(pages(full));
     // Saved into a ZIP, or before 3.0.2, which didn't say where.
     for (const saved of Object.values(files)) delete saved.folder;
-    expect(pages(await plan({ files, legacy: {}, inPlace: true }, linking))).not.toEqual(
-      pages(full),
-    );
+    expect(
+      pages(await plan({ files, legacy: {}, inPlace: { date: '2026-12-18' } }, linking)),
+    ).not.toEqual(pages(full));
+  });
+
+  it('never writes over a file saved into the folder before', async () => {
+    const saved = savedFrom(await plan());
+    for (const f of Object.values(saved)) f.folder = true;
+    const lecture2 = saved['101003']!.path!;
+    // Changed on Canvas; and gone from Canvas, while a new file has the old one's name.
+    saved['101002'] = { ...saved['101002']!, size: 1 };
+    saved['999'] = { ...saved['101003']!, path: lecture2 };
+    delete saved['101003'];
+    const again = await plan({ files: saved, legacy: {}, inPlace: { date: '2026-12-18' } });
+    expect(remote(again).map((f) => f.path)).toEqual([
+      'Files/Lectures/Lecture 01 - What is psychology- (updated 2026-12-18).pdf',
+      lecture2.replace('.pdf', ' (2).pdf'),
+    ]);
   });
 
   it("flags what's new for the receipt: new and changed files, and documents Canvas changed since", async () => {

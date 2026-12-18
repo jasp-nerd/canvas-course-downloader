@@ -17,7 +17,7 @@ it('knows what recording an address shows, also inside a Canvas launch', () => {
   const launch = (url: string) =>
     `${CANVAS}/courses/1/external_tools/retrieve?display=borderless&url=${encodeURIComponent(url)}`;
   const shown = (url: string) => {
-    const at = recordingAt(url);
+    const at = recordingAt(url, CANVAS);
     return at && [at.service.name, ...Object.values(at.shown ?? {})];
   };
   expect(
@@ -55,6 +55,7 @@ it('knows what recording an address shows, also inside a Canvas launch', () => {
     'https://elsewhere.example',
   );
   expect(recordingAt(lookalike, CANVAS)).toBeNull();
+  expect(recordingAt(launch(`${PANOPTO}/Viewer.aspx?id=${ID}1`))).toBeNull();
   expect(recordingAt(launch(`${PANOPTO}/Viewer.aspx?id=${ID}1`), CANVAS)?.service.name).toBe(
     'Panopto',
   );
