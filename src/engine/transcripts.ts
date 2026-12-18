@@ -20,7 +20,7 @@ const SPOKEN = /\.(mp4|m4v|mov|m4a|mp3|wav|webm|ogg)$/i;
 const COURSE_FOLDERS =
   /^(Files|Media|Recordings|Extracted_Files|Modules|Assignments|Announcements)\//;
 /** Bigger recordings take too long to fetch twice and too much room to work on. */
-const MAX_BYTES = 2 * 1024 ** 3;
+export const TRANSCRIBE_MAX_BYTES = 2 * 1024 ** 3;
 
 /** A transcript as a page: paragraphs with the time they start. */
 export const transcriptHtml = (spoken: { time: string; text: string }[]) =>
@@ -40,7 +40,7 @@ export async function addTranscripts(
       e.kind === 'remote' &&
       SPOKEN.test(e.name) &&
       COURSE_FOLDERS.test(e.folder) &&
-      e.size <= MAX_BYTES &&
+      e.size <= TRANSCRIBE_MAX_BYTES &&
       keepsFile(ctx.options, e) &&
       !hasCaptions(e) &&
       !savedBefore(onlyNew?.files, e),

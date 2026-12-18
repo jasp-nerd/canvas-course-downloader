@@ -12,7 +12,7 @@ import { savedBefore } from '../../storage/inventory';
 import { addDocument, inTurns, MAX_TABS, noteNotCaptured, type CourseExport } from '../context';
 import { keepsFile } from '../options';
 import { escapeHtml } from '../render';
-import { transcriptHtml } from '../transcripts';
+import { TRANSCRIBE_MAX_BYTES, transcriptHtml } from '../transcripts';
 import type { PreviousExport, RemoteEntry } from '../types';
 
 /** What tabs with recordings are called in course menus, for schools with an address of their own. */
@@ -200,9 +200,11 @@ function save(
       shownOn: [...shownOn, ...items],
       ...(shownOn.size ? { foundIn: { label, url: [...shownOn][0]! } } : {}),
     };
-    // Only videos this export fetches count: not what the settings skip or an earlier one saved.
+    // Only videos this export fetches count: not what the settings skip or an earlier one
+    // saved. A study pack has no videos, and fetches one only to write down what's said.
     const kept = !!entry && keepsFile(ctx.options, entry);
-    const fetched = kept && !savedBefore(onlyNew?.files, entry);
+    const transcribed = !recording.captions.length && !!entry && entry.size <= TRANSCRIBE_MAX_BYTES;
+    const fetched = kept && !savedBefore(onlyNew?.files, entry) && (pages || transcribed);
     const tooMuch = fetched && bytes + entry.size > MAX_BYTES;
     const video = tooMuch ? undefined : entry;
     if (video) {
