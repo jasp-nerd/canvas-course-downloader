@@ -336,7 +336,9 @@ export function discussions(c: Course, announcements: boolean): Json[] {
     title,
     message: `<p>${title}. Reply below if anything is unclear.</p>`,
     posted_at: iso(i * 7),
-    author: { display_name: announcements ? 'Dr. A. Rivera' : 'Sam Student' },
+    author: announcements
+      ? { id: 900, display_name: 'Dr. A. Rivera' }
+      : { id: 1, display_name: 'Sam Student' },
     discussion_subentry_count: announcements ? 0 : 4,
     is_announcement: announcements,
     published: true,

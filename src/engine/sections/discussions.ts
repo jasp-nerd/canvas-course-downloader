@@ -24,6 +24,7 @@ interface Topic {
   message?: string;
   posted_at?: string;
   user_name?: string;
+  author?: { id?: string | number };
   is_announcement?: boolean;
   assignment_id?: string | number;
   /** Files attached to the post itself; they aren't linked in its text. */
@@ -229,6 +230,16 @@ async function readableGroups(ctx: CourseExport): Promise<Map<string, string>> {
   }
 }
 
+/**
+ * Without students' work, a topic a student wrote stays out. Students' topics always name
+ * them; one copied from another course names nobody, and graded ones only teachers make.
+ */
+const postedForAll = (ctx: CourseExport, d: Topic) =>
+  ctx.studentWork ||
+  d.assignment_id != null ||
+  d.author?.id == null ||
+  ctx.teacherIds.has(String(d.author.id));
+
 // Replies are students' words and names: study packs, and a teacher's copy without students,
 // keep the post only.
 const savesReplies = (ctx: CourseExport) => ctx.studentWork;
@@ -274,7 +285,7 @@ export async function exportDiscussions(
 ): Promise<number> {
   const topics = (await ctx.canvas.list<Topic>(`${space.api}/discussion_topics`)).filter(
     // A group's copy of a course discussion is saved with that discussion.
-    (d) => !d.is_announcement && !(space.folder && d.root_topic_id),
+    (d) => !d.is_announcement && !(space.folder && d.root_topic_id) && postedForAll(ctx, d),
   );
   let groups: Promise<Map<string, string>> | undefined;
 

@@ -53,7 +53,7 @@ import {
   type AgentPackInput,
 } from '../export/agent-pack';
 import type { VisitTool } from '../tools/page';
-import { fileChanged } from '../storage/inventory';
+import { fileChanged, folderPaths } from '../storage/inventory';
 import type {
   ContentType,
   Entry,
@@ -79,6 +79,7 @@ interface Course {
   id: string | number;
   name: string;
   enrollments?: { type: string; computed_current_score?: number | null }[];
+  teachers?: { id: string | number }[];
   syllabus_body?: string;
   /** What the course opens on; "wiki" is its front page. */
   default_view?: string;
@@ -113,7 +114,7 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
   // One call for the name, the user's role and the syllabus. A course Canvas
   // won't show fails the export here instead of producing an empty archive.
   const course = await canvas.get<Course>(`/courses/${courseId}`, {
-    'include[]': ['enrollments', 'syllabus_body', 'total_scores'],
+    'include[]': ['enrollments', 'syllabus_body', 'total_scores', 'teachers'],
   });
   const isTeacher = (course.enrollments ?? []).some((e) => TEACHER_ROLES.has(e.type));
   // Other students' grades and work never go into a study pack, so they aren't fetched;
@@ -130,6 +131,7 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
     options,
     canvas,
     ...(input.newQuizzes ? { newQuizzes: input.newQuizzes } : {}),
+    teacherIds: (course.teachers ?? []).map((t) => String(t.id)),
   });
   const listed = { files: 0, assignments: 0, announcements: 0, discussions: 0, modules: 0 };
 
@@ -427,9 +429,7 @@ function finalize(
   });
 
   // Files saved into this folder before keep their names, which new ones mustn't overwrite.
-  const taken = onlyNew?.inPlace
-    ? Object.values(onlyNew.files).flatMap((f) => (f.folder && f.path ? [f.path] : []))
-    : [];
+  const taken = onlyNew?.inPlace ? Object.values(onlyNew.files).flatMap(folderPaths) : [];
   const paths = assignPaths(entries, taken);
   const localPaths = linkTargets(
     ctx,

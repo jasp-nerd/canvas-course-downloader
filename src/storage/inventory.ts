@@ -11,6 +11,8 @@ export interface SavedFile {
   modifiedAt: string;
   /** It was saved into the course's folder, not a ZIP. Records from before 3.0.2 don't say. */
   folder?: true;
+  /** Where its older versions are in the course's folder: they stay, so nothing new may take them. */
+  earlier?: string[];
 }
 
 export interface CourseInventory {
@@ -71,6 +73,12 @@ export function fileChanged(
   if (saved.size && current.size && saved.size !== current.size) return true;
   return !!(saved.modifiedAt && current.modifiedAt && saved.modifiedAt !== current.modifiedAt);
 }
+
+/** The paths in the course's folder that a file's versions so far keep. */
+export const folderPaths = (saved: { path?: string; folder?: true; earlier?: string[] }) => [
+  ...(saved.earlier ?? []),
+  ...(saved.folder && saved.path ? [saved.path] : []),
+];
 
 /** Whether an earlier export saved this file as it is now. */
 export function savedBefore(

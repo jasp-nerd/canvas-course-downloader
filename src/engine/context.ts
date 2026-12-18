@@ -40,6 +40,8 @@ export interface CourseExport {
   isTeacher: boolean;
   /** Teachers get students' grades and work, except in study packs, which never contain them. */
   studentWork: boolean;
+  /** Who teaches the course, as Canvas user ids. */
+  teacherIds: Set<string>;
   options: ExportOptions;
   canvas: CanvasClient;
   /** Reads a student's own New Quizzes; missing in tests that don't need it. */
@@ -114,9 +116,11 @@ export function newCourseExport(init: {
   options: ExportOptions;
   canvas: CanvasClient;
   newQuizzes?: NewQuizReader;
+  teacherIds?: string[];
 }): CourseExport {
   return {
     ...init,
+    teacherIds: new Set(init.teacherIds),
     entries: [],
     notCaptured: [],
     seenFileIds: new Set(),

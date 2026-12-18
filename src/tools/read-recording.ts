@@ -18,7 +18,10 @@ const SERVICES: RecordingService[] = [panopto, studio, kaltura, yuja, echo360, z
 export function recordingAt(address: string, canvas?: string) {
   if (!URL.canParse(address)) return null;
   const url = new URL(address);
-  const launcher = /\/external_tools\/retrieve$/.test(url.pathname) && url.origin === canvas;
+  const launcher =
+    url.protocol === 'https:' &&
+    url.origin === canvas &&
+    /\/external_tools\/retrieve$/.test(url.pathname);
   const inside = launcher && url.searchParams.get('url');
   const at = inside && URL.canParse(inside) ? new URL(inside) : url;
   const service = /^https:$/.test(at.protocol) && SERVICES.find((s) => s.ours(at));

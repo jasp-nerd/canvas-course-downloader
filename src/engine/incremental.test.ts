@@ -87,9 +87,9 @@ describe('exporting only what is new', () => {
     const saved = savedFrom(await plan());
     for (const f of Object.values(saved)) f.folder = true;
     const lecture2 = saved['101003']!.path!;
-    // Changed on Canvas; and gone from Canvas, while a new file has the old one's name.
+    // Changed on Canvas; and a file whose first version a new file is named like.
     saved['101002'] = { ...saved['101002']!, size: 1 };
-    saved['999'] = { ...saved['101003']!, path: lecture2 };
+    saved['999'] = { ...saved['101003']!, path: 'Files/Lectures/x.pdf', earlier: [lecture2] };
     delete saved['101003'];
     const again = await plan({ files: saved, legacy: {}, inPlace: { date: '2026-12-18' } });
     expect(remote(again).map((f) => f.path)).toEqual([

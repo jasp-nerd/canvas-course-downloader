@@ -16,7 +16,7 @@ import { folderSink, openFile } from '../sinks/folder';
 import { loadSaveFolder } from '../storage/folder';
 import type { SinkFailure } from '../sinks/types';
 import { blobCollector, zipSink } from '../sinks/zip';
-import { loadInventory, loadLegacyRecords, saveInventory } from '../storage/inventory';
+import { folderPaths, loadInventory, loadLegacyRecords, saveInventory } from '../storage/inventory';
 import { markExported } from './updates';
 import { loadSettings, type Settings } from '../storage/settings';
 import type { ExportPlan, FoundIn, NotCaptured, PlannedFile } from '../engine/types';
@@ -514,11 +514,18 @@ export async function exportCourses(input: {
         const files = { ...(inventory?.files ?? {}) };
         for (const f of plan.files) {
           if (f.source.kind !== 'remote' || !f.source.canvasId || failed.has(f.path)) continue;
+          const folder = !settings.zipMode;
+          // An updated file goes next to its old version, which stays where it was.
+          const before = files[f.source.canvasId];
+          const earlier = (before ? folderPaths(before) : []).filter(
+            (path) => !(folder && path === f.path),
+          );
           files[f.source.canvasId] = {
             path: f.path,
             size: f.source.size,
             modifiedAt: f.source.modifiedAt,
-            ...(settings.zipMode ? {} : { folder: true as const }),
+            ...(folder ? { folder: true as const } : {}),
+            ...(earlier.length ? { earlier } : {}),
           };
         }
         await saveInventory(input.origin, course.id, {

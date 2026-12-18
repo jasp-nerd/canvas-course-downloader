@@ -227,7 +227,10 @@ async function receiveFile(
   const port = browser.tabs.connect(tab, { name: FILE_PORT });
   let settle: { resolve: (part: FilePart) => void; reject: (error: Error) => void } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  port.onMessage.addListener((part: FilePart) => settle?.resolve(part));
+  port.onMessage.addListener((part: FilePart) => {
+    clearTimeout(timer);
+    settle?.resolve(part);
+  });
   // However it ends, it ends once: the page is let go of and whoever waits is told.
   let ended = false;
   const finish = (error?: CanvasError) => {

@@ -200,10 +200,9 @@ function save(
       shownOn: [...shownOn, ...items],
       ...(shownOn.size ? { foundIn: { label, url: [...shownOn][0]! } } : {}),
     };
-    // Only videos that go into this copy count: not what the settings skip or an earlier
-    // export saved, and none in a study pack, which only has what's said in them.
+    // Only videos this export fetches count: not what the settings skip or an earlier one saved.
     const kept = !!entry && keepsFile(ctx.options, entry);
-    const fetched = pages && kept && !savedBefore(onlyNew?.files, entry);
+    const fetched = kept && !savedBefore(onlyNew?.files, entry);
     const tooMuch = fetched && bytes + entry.size > MAX_BYTES;
     const video = tooMuch ? undefined : entry;
     if (video) {

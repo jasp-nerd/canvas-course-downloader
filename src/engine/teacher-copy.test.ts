@@ -65,8 +65,10 @@ describe("a teacher's copy of their course", () => {
     expect(asked(/\/discussion_topics\/\d+\/view/).length).toBeGreaterThan(0);
   });
 
-  it("leaves other students' replies out of a student's study pack", async () => {
-    await plan('student', false, AI_TARGETS.notebooklm);
+  it("leaves other students' posts and replies out of a student's study pack", async () => {
+    const pack = await plan('student', false, AI_TARGETS.notebooklm);
     expect(asked(/\/discussion_topics\/\d+\/view/)).toEqual([]);
+    const text = pack.files.map((f) => (f.source.kind === 'text' ? f.source.content : '')).join();
+    expect(text).not.toContain('Introduce yourself');
   });
 });

@@ -168,7 +168,10 @@ export interface ExportPlan {
 /** What earlier exports of this course saved, for exporting only what's new. */
 export interface PreviousExport {
   /** By Canvas file id. */
-  files: Record<string, { size: number; modifiedAt: string; path?: string; folder?: true }>;
+  files: Record<
+    string,
+    { size: number; modifiedAt: string; path?: string; folder?: true; earlier?: string[] }
+  >;
   /** v2's records, by "<folder><name>": { m: modified, s: size }, or a bare timestamp. */
   legacy: Record<string, { m?: string; s?: number } | number>;
   /**

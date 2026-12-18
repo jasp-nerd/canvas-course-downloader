@@ -19,6 +19,8 @@ export function createTranscripts(stop: AbortSignal, skip: AbortSignal | undefin
     signal?.addEventListener('abort', () => ended.abort());
   }
   let transcriber: Transcriber | undefined;
+  // Nothing more is written down after that, so pieces under way needn't be waited for.
+  ended.signal.addEventListener('abort', () => transcriber?.close(), { once: true });
   let kept = new Map<string, Blob>();
   let keptBytes = 0;
   /** Of the speech model, in a row: one says little, two mean it doesn't work in this browser. */
