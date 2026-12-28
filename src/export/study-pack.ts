@@ -12,10 +12,11 @@ import type {
   RemoteEntry,
   TextEntry,
 } from '../engine/types';
-import { reasonText } from './course-index';
+import { whyNotSaved } from './course-index';
 import { sanitizeFilename } from './filenames';
 import { formatDate } from './format';
 import { htmlToMarkdown } from './markdown';
+import { isCaptionFor } from './transcript';
 
 export interface AiTarget {
   /** In the settings menu. */
@@ -26,7 +27,7 @@ export interface AiTarget {
   url?: string;
   /** What the tool calls one upload of sources. */
   unit: 'notebook' | 'project';
-  /** Files one notebook or project takes. */
+  /** Files one notebook or project takes; Infinity when there's no limit. */
   maxFiles: number;
   /** Largest single file the tool accepts, in bytes. */
   maxBytes: number;
@@ -69,7 +70,8 @@ const TARGETS = {
     tool: 'Claude',
     url: 'https://claude.ai/projects',
     unit: 'project',
-    maxFiles: 20,
+    // Projects have no file limit (20 is the limit for one chat); checked 2026-12-17.
+    maxFiles: Infinity,
     maxBytes: 30e6,
     accepts: ['pdf', 'docx', 'csv', 'txt'],
   },
@@ -110,6 +112,7 @@ const KINDS: [folder: string, label: string, many: string][] = [
   ['Discussions/', 'Discussion', 'discussions'],
   ['Announcements/', 'Announcement', 'announcements'],
   ['Submissions/', 'Your submission', 'of your submissions'],
+  ['Reading lists/', 'Reading list', 'reading lists'],
 ];
 const kindIndex = (doc: DocumentEntry) =>
   doc.folder === '' && /^Syllabus\.(html|md)$/.test(doc.name)
@@ -195,13 +198,25 @@ export function planStudyPack(input: StudyPackInput): PlannedFile[] {
     }
     return part;
   });
+  // What's said in a video goes with the module that has the video.
+  const otherTranscripts = transcripts.filter((t) => {
+    const part =
+      parts.find((p) =>
+        p.files.some((f) => f.folder === t.folder && isCaptionFor(t.name, f.name)),
+      ) ??
+      parts[
+        input.outline.findIndex((m) => m.items.some((i) => i.url && t.shownOn?.includes(i.url)))
+      ];
+    part?.transcripts.push(t);
+    return !part;
+  });
   parts.push({
     number: 0,
     name: 'Other course content',
     module: null,
     docs: docs.filter((d) => !placed.has(d)).sort((a, b) => kindIndex(a) - kindIndex(b)),
     files: files.filter((f) => !placed.has(f)),
-    transcripts,
+    transcripts: otherTranscripts,
   });
 
   const skipped: string[] = [];
@@ -299,6 +314,7 @@ export function planStudyPack(input: StudyPackInput): PlannedFile[] {
             contentType: f.contentType,
             modifiedAt: f.modifiedAt,
             ...(f.canvasId ? { canvasId: f.canvasId } : {}),
+            ...(f.foundIn ? { foundIn: f.foundIn } : {}),
           },
         });
       }
@@ -383,7 +399,9 @@ function partMarkdown(input: StudyPackInput, part: Part, names: Names): string {
     md += `\n## ${doc.title}\n\n${meta.join(' · ')}\n\n${htmlToMarkdown(demoteHeadings(doc.bodyHtml)).trim()}\n`;
   }
   for (const t of part.transcripts) {
-    md += `\n## Video transcript: ${t.name.replace(/\.srt$/, '')}\n\n${t.content.trim()}\n`;
+    md += t.spoken
+      ? `\n## Video transcript: ${t.name.replace(/(\.[a-z]{2,3})?\.srt$/, '')}\n\n${t.automatic ? '> Written down automatically from the recording, so names and technical terms can be wrong.\n\n' : ''}${t.spoken.map((p) => `[${p.time}] ${p.text}`).join('\n\n')}\n`
+      : `\n## Video transcript: ${t.name.replace(/\.srt$/, '')}\n\n${t.content.trim()}\n`;
   }
   return md;
 }
@@ -438,7 +456,7 @@ function courseGuide(
   }
 
   const missing = [
-    ...input.notCaptured.map((n) => `- ${n.text || n.url} (${n.source}): ${reasonText(n.status)}`),
+    ...input.notCaptured.map((n) => `- ${n.text || n.url} (${n.source}): ${whyNotSaved(n)}`),
     ...(pack.skipped.length
       ? [`- ${plural(pack.skipped.length, 'file')}, listed in _extras/skipped files.txt`]
       : []),

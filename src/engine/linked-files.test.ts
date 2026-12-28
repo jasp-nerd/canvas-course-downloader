@@ -53,6 +53,8 @@ describe('linked files', () => {
   });
 });
 
+const PAGE = `${ORIGIN}/courses/${LINKING_COURSE}/pages/exam-information`;
+
 describe('links that only look like Canvas files', () => {
   it('are left alone when they point to another site', async () => {
     const { extractLinkedFiles } = await import('./linked');
@@ -75,9 +77,11 @@ describe('links that only look like Canvas files', () => {
       ctx,
       // An unrelated file of this course has id + 1; nothing has 999999999.
       `<img src="https://images.example.com/files/${id + 1}/590x332.jpg"><img src="https://cdn.example.com/files/999999999/x.png"><a href="/courses/${LINKING_COURSE}/files/${id}">slides</a>`,
-      'Page: Exam information',
+      { label: 'Page: Exam information', url: PAGE },
     );
     expect(ctx.notCaptured).toEqual([]);
+    // When it can't be downloaded, the receipt and the overview link back to this page.
+    expect(ctx.entries[0]).toMatchObject({ foundIn: { url: PAGE } });
     expect(ctx.entries.map((e) => e.name)).toEqual(['Lecture 01 - Machine Learning week 1.pdf']);
   });
 });

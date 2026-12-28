@@ -11,7 +11,7 @@
   const others = $derived(settings.includeStudentWork);
   const labels = $derived<Record<ContentType, [string, string]>>({
     files: ['Files and folders', 'Everything in the Files tab, in its folders'],
-    pages: ['Pages', 'Course pages, including ones only linked from modules'],
+    pages: ['Pages', 'Course pages, including ones only linked from modules, and reading lists'],
     assignments: ['Assignments', 'Instructions, due dates and rubrics'],
     submissions: [
       'Submissions',
@@ -32,12 +32,12 @@
     quizzes: [
       'Quizzes',
       others
-        ? 'Details and your results; questions and scores in courses you teach'
-        : 'Details and your results',
+        ? 'Your answers and results; questions and scores in courses you teach'
+        : 'Your answers and results',
     ],
     linkedFiles: [
       'Linked files and videos',
-      "Files and Canvas videos linked in pages and assignments, also when you don't save those",
+      'Files, videos and lecture recordings that pages, assignments and modules link to',
     ],
   });
 

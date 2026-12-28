@@ -1,7 +1,11 @@
 ---
 // From CHANGELOG.md in the repo, the same notes the releases use.
 import Base from '../layouts/Base.astro';
-import { Content } from '../../../CHANGELOG.md';
+import Section from '../components/Section.astro';
+import Doc from '../components/Doc.astro';
+import { Content, getHeadings } from '../../../CHANGELOG.md';
+
+const toc = getHeadings().filter((h) => h.depth === 2);
 ---
 
 <Base
@@ -10,11 +14,13 @@ import { Content } from '../../../CHANGELOG.md';
   ogTitle="Changelog"
   current="/changelog/"
 >
-  <section class="wrap narrow page-head">
-    <h1>Changelog</h1>
+  <Section class="page-top" title="title">
+    <div class="head">
+    <h1 id="title">Changelog</h1>
     <p class="lead">What changed in each version of Canvas Course Downloader, newest first.</p>
-  </section>
-  <article class="wrap narrow prose doc">
+    </div>
+  </Section>
+  <Doc toc={toc} markdown>
     <Content />
-  </article>
+  </Doc>
 </Base>

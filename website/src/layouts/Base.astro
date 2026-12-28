@@ -5,7 +5,10 @@ import '../styles/site.css';
 import gabarito from '../../../public/fonts/gabarito-latin.woff2?url';
 import Icons from '../components/Icons.astro';
 import Logo from '../components/Logo.astro';
-import { ANALYTICS, href, LAUNCHED, LINKS, mailToSelf, SHORT, STORE, tracked } from '../data/site';
+import DotMark from '../components/DotMark.astro';
+import InstallCta from '../components/InstallCta.astro';
+import { BROWSERS, storeUrl } from '../data/browsers';
+import { ANALYTICS, href, LAUNCHED, LINKS, SHORT, tracked } from '../data/site';
 
 interface Props {
   /** The full <title>. */
@@ -19,15 +22,63 @@ interface Props {
   noindex?: boolean;
   /** Which nav link is this page. */
   current?: string;
+  /** No Markdown copy (scripts/markdown.mjs), as on the 404 and the numbers page. */
+  noMarkdown?: boolean;
 }
-const { title, description, ogTitle, ogType = 'website', jsonLd, noindex, current } = Astro.props;
+const { title, description, ogTitle, ogType = 'website', jsonLd, noindex, current, noMarkdown = noindex } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 const og = new URL(href('/og.png'), Astro.site).toString();
+// The same page as Markdown, for people's AI tools: /about/ is also /about.md.
+const markdown = noMarkdown ? '' : Astro.url.pathname.replace(/\/$/, '').replace(/^$/, href('/index')) + '.md';
 const nav = [
-  { label: 'How it works', path: '/#everything' },
+  { label: 'Study with AI', path: '/study-with-ai/' },
   { label: 'For teachers', path: '/for-teachers/' },
   { label: 'When access ends', path: '/canvas-access-after-graduation/' },
-  { label: 'Privacy', path: '/privacy/' },
+];
+// Phones have no room for the links in the bar, so they get a sheet with a few more.
+const sheet = [
+  { label: 'Home', path: '/' },
+  ...nav,
+  { label: 'How to download a course', path: '/how-to-download-a-canvas-course/' },
+  { label: 'About', path: '/about/' },
+];
+const footer = [
+  {
+    title: 'Install',
+    links: [
+      ...BROWSERS.map((b) => ({ label: b.name, url: storeUrl(b, 'footer'), logo: b.id as string })),
+      { label: 'After installing', url: href('/download/') },
+    ],
+  },
+  {
+    title: 'Guides',
+    links: [
+      { label: 'When Canvas access ends', url: href('/canvas-access-after-graduation/') },
+      { label: 'How to download a course', url: href('/how-to-download-a-canvas-course/') },
+      { label: 'Study a course with AI', url: href('/study-with-ai/') },
+      { label: 'For teachers', url: href('/for-teachers/') },
+    ],
+  },
+  {
+    title: 'Project',
+    links: [
+      { label: 'About', url: href('/about/') },
+      { label: 'Tell someone', url: href('/share/') },
+      { label: 'Changelog', url: href('/changelog/') },
+      { label: 'Privacy', url: href('/privacy/') },
+      { label: 'GitHub', url: LINKS.github },
+      { label: 'Buy me a coffee', url: tracked(LINKS.koFi, 'footer') },
+    ],
+  },
+  {
+    title: 'For AI tools',
+    links: [
+      { label: 'llms.txt', url: href('/llms.txt') },
+      { label: 'agents.md', url: href('/agents.md') },
+      { label: 'Access rules (JSON)', url: href('/canvas-access-rules.json') },
+      ...(markdown ? [{ label: 'This page as Markdown', url: markdown }] : []),
+    ],
+  },
 ];
 ---
 
@@ -35,7 +86,7 @@ const nav = [
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -57,7 +108,18 @@ const nav = [
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
-    <script is:inline>document.documentElement.classList.add('js');</script>
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
+    <script is:inline>
+      // Before the first paint, so a dark page never flashes white.
+      (function (d) {
+        var t;
+        try { t = localStorage.getItem('theme'); } catch (e) {}
+        d.classList.add('js');
+        t = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        d.classList.toggle('dark', t);
+        if (t) document.querySelector('meta[name=theme-color]').content = '#0b1017';
+      })(document.documentElement);
+    </script>
     {
       import.meta.env.PROD && (
         <script
@@ -93,38 +155,90 @@ const nav = [
             }
           </ul>
         </nav>
-        <a class="btn btn-primary only-desktop" href={tracked(STORE.chrome, 'nav')} data-install>Add to Chrome</a>
-        <a class="btn btn-primary only-phone" href={mailToSelf(Astro.site!)}>Get the link</a>
+        <div class="nav-end">
+          <a class="stars-pill" href={LINKS.github}>
+            <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub
+          </a>
+          <InstallCta campaign="nav" short />
+          <button class="burger" type="button" aria-label="Menu" aria-haspopup="dialog" data-sheet-open>
+            <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+          </button>
+        </div>
       </div>
     </header>
+
+    <dialog class="sheet" aria-label="Menu" data-sheet data-md="skip">
+      <button class="sheet-close" type="button" aria-label="Close menu" data-sheet-close>
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <ul>
+        {
+          sheet.map((link) => (
+            <li>
+              <a href={href(link.path)} aria-current={href(link.path) === Astro.url.pathname ? 'page' : undefined}>
+                {link.label}
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a href={LINKS.github}>GitHub<svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg></a>
+        </li>
+      </ul>
+    </dialog>
 
     <main id="main">
       <slot />
     </main>
 
-    <footer class="footer">
+    <footer class="footer sec lit-l">
       <div class="wrap">
-        <div class="footer-top">
-          <a class="brand" href={href('/')}><Logo />{SHORT}</a>
-          <nav aria-label="Footer">
-            <ul class="footer-links">
-              <li><a href={href('/download/')}>Install</a></li>
-              <li><a href={href('/for-teachers/')}>For teachers</a></li>
-              <li><a href={href('/canvas-access-after-graduation/')}>When access ends</a></li>
-              <li><a href={href('/privacy/')}>Privacy</a></li>
-              <li><a href={href('/changelog/')}>Changelog</a></li>
-              <li><a href={href('/about/')}>About</a></li>
-              <li><a href={LINKS.github}>GitHub</a></li>
-              <li><a href={tracked(LINKS.koFi, 'footer')}>Buy me a coffee</a></li>
-            </ul>
+        <div class="rails">
+          <div class="footer-top">
+            <a class="brand" href={href('/')}><Logo />{SHORT}</a>
+            <div class="themes" role="group" aria-label="Theme" data-themes>
+              {
+                [
+                  ['system', 'monitor', 'Same as your device'],
+                  ['light', 'sun', 'Light'],
+                  ['dark', 'moon', 'Dark'],
+                ].map(([id, icon, label]) => (
+                  <button type="button" data-theme-set={id} aria-pressed={id === 'system' ? 'true' : 'false'} aria-label={label} title={label}>
+                    <svg class="icon" aria-hidden="true"><use href={`#i-${icon}`} /></svg>
+                  </button>
+                ))
+              }
+            </div>
+          </div>
+          <nav class="footer-cols" aria-label="Footer">
+            {
+              footer.map((col) => (
+                <div class:list={{ 'footer-install': col.title === 'Install' }}>
+                  <h2>{col.title}</h2>
+                  <ul>
+                    {col.links.map((l) => (
+                      <li>
+                        <a href={l.url}>
+                          {'logo' in l && l.logo && <img src={href(`/logos/${l.logo}.svg`)} alt="" width="15" height="15" loading="lazy" />}
+                          {l.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            }
           </nav>
+          <p class="disclaimer">
+            Canvas is a trademark of Instructure, Inc. Canvas Course Downloader is an independent
+            open-source project, not affiliated with or endorsed by Instructure. Other names and
+            logos belong to their owners and only show what it works with. Free, under the MIT
+            license.
+          </p>
         </div>
-        <p class="disclaimer">
-          Canvas is a trademark of Instructure, Inc. Canvas Course Downloader is an independent
-          open-source project, not affiliated with or endorsed by Instructure. Free, under the MIT
-          license.
-        </p>
       </div>
+      <DotMark />
     </footer>
     <script>
       import '../scripts/common';

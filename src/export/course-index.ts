@@ -2,8 +2,9 @@
 // index.html): the course by module, everything else by kind, and what
 // couldn't be saved and why. Plain HTML that works from a double-click, with
 // no scripts at all.
-import type { ModuleOutline } from '../engine/context';
-import type { NotCaptured } from '../engine/types';
+import type { CourseExport, ModuleOutline } from '../engine/context';
+import type { FoundIn, NotCaptured } from '../engine/types';
+import { formatDate } from './format';
 
 export interface CourseIndexInput {
   courseName: string;
@@ -16,8 +17,16 @@ export interface CourseIndexInput {
   /** Every path in the export, from the course root. */
   paths: string[];
   notCaptured: NotCaptured[];
+  /** The Canvas page each linked file was on, by its path. */
+  foundIn?: Map<string, FoundIn>;
   /** Files that were planned but couldn't be downloaded. */
   failed: { path: string; reason: string }[];
+  /** A student's own grades. */
+  grades?: CourseExport['grades'];
+  /** Canvas URL of the page the course opens on, when that's a page. */
+  home?: string;
+  /** Tabs of the course menu that open another tool. */
+  tools?: { name: string; url: string }[];
   /** Titles of generated pages by path, shown instead of file names. */
   titles?: Map<string, string>;
 }
@@ -33,6 +42,15 @@ export function reasonText(reason: string): string {
     '503': 'Canvas was busy',
     locked: 'Locked for you in Canvas',
     'no-url': 'Canvas offers no download',
+    replies: 'Canvas only shows these on its own page',
+    'other-tool': "It's in another tool: open it there",
+    'no-download': "This recording can't be downloaded: open it there",
+    'only-transcript': "The video can't be downloaded: open it there. What's said in it is saved",
+    archived: 'The tool has archived it: ask your teacher to restore it there',
+    deleted: 'It was deleted there',
+    'too-much-video': 'Too much video for one download: open it there',
+    'new-quiz':
+      "Canvas didn't give us this quiz. Open it in Canvas, which only works while the course is running",
     'no-media-sources': 'The video is still processing, or Canvas offers no download',
     transient: 'Connection problem',
     throttled: 'Canvas kept asking us to slow down',
@@ -71,6 +89,14 @@ export function reasonText(reason: string): string {
   return plain ? `${plain} (${reason})` : reason;
 }
 
+/** Why a section, file or video isn't in the copy. */
+export function whyNotSaved(n: Pick<NotCaptured, 'source' | 'text' | 'status'>): string {
+  // A whole section that Canvas refuses is a menu item the teacher turned off.
+  if (n.source === n.text && /^(401|403|404)$/.test(n.status))
+    return `Turned off for students in this course. What other pages link to is saved (${n.status})`;
+  return reasonText(n.status);
+}
+
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const href = (path: string) => path.split('/').map(encodeURIComponent).join('/');
@@ -87,10 +113,13 @@ const SECTIONS: [folder: string, title: string, nested: boolean][] = [
   ['Discussions/', 'Discussions', true],
   ['Quizzes/', 'Quizzes', true],
   ['Submissions/', 'Submissions', true],
+  ['Groups/', 'Your groups', true],
   ['Files/', 'Files', true],
   ['Modules/', 'Files from modules', true],
   ['Extracted_Files/', 'Files linked in pages', true],
   ['Media/', 'Videos and audio', true],
+  ['Recordings/', 'Lecture recordings', true],
+  ['Reading lists/', 'Reading lists', false],
 ];
 
 export function renderCourseIndex(input: CourseIndexInput): string {
@@ -122,10 +151,13 @@ export function renderCourseIndex(input: CourseIndexInput): string {
   const saved = input.paths.filter((p) => !failed.has(p));
   const missing = input.notCaptured.length + input.failed.length;
   let body = `<h1>${esc(input.courseName)}</h1>
-<p class="meta">Saved from <a href="${esc(input.sourceUrl)}">${esc(input.sourceUrl)}</a> on ${input.savedAt.toISOString().slice(0, 10)} with Canvas Course Downloader ${esc(input.version)}. Changes made in Canvas after that are not included.</p>`;
+<p class="meta">Saved from <a href="${esc(input.sourceUrl)}">${esc(input.sourceUrl)}</a> on ${formatDate(input.savedAt.toISOString()).slice(0, 10)} with Canvas Course Downloader ${esc(input.version)}. Changes made in Canvas after that are not included.</p>`;
   if (missing) {
     body += `<p class="warn"><a href="#not-saved">${missing} ${missing === 1 ? 'item' : 'items'} could not be saved</a>. The list at the bottom says why.</p>`;
   }
+
+  const home = input.home ? input.localPaths.get(input.home) : undefined;
+  if (home) body += `<p><strong>${link(home, 'Course home page')}</strong></p>`;
 
   if (input.outline.length) {
     body += '<h2>Modules</h2>';
@@ -133,12 +165,14 @@ export function renderCourseIndex(input: CourseIndexInput): string {
       body += `<h3>${esc(mod.name)}</h3><ul>`;
       for (const item of mod.items) {
         const local = item.url ? input.localPaths.get(item.url) : undefined;
-        if (item.type === 'SubHeader') body += `<li class="sub">${esc(item.title)}</li>`;
+        const at = item.indent ? ` style="margin-left:${item.indent * 1.5}em"` : '';
+        if (item.type === 'SubHeader') body += `<li class="sub"${at}>${esc(item.title)}</li>`;
         else if (local && !failed.has(local)) {
-          body += `<li>${link(local, item.title)} <span class="kind">${esc(item.type)}</span></li>`;
+          body += `<li${at}>${link(local, item.title)} <span class="kind">${esc(item.type)}</span></li>`;
         } else if (item.url) {
-          body += `<li><a href="${esc(item.url)}">${esc(item.title)}</a> <span class="kind">${item.type === 'ExternalUrl' ? 'link' : 'only in Canvas'}</span></li>`;
-        } else body += `<li>${esc(item.title)} <span class="kind">${esc(item.type)}</span></li>`;
+          body += `<li${at}><a href="${esc(item.url)}">${esc(item.title)}</a> <span class="kind">${item.type === 'ExternalUrl' ? 'link' : 'only in Canvas'}</span></li>`;
+        } else
+          body += `<li${at}>${esc(item.title)} <span class="kind">${esc(item.type)}</span></li>`;
       }
       body += '</ul>';
     }
@@ -149,19 +183,45 @@ export function renderCourseIndex(input: CourseIndexInput): string {
   );
   if (course.length) body += `<h2>Course</h2>${list(course)}`;
   for (const [folder, title, nested] of SECTIONS) {
-    const inSection = saved.filter((p) => p.startsWith(folder));
+    // A recording's captions are for its video; the transcript page has the same words.
+    const inSection = saved.filter((p) => p.startsWith(folder) && !/^Recordings\/.*\.srt$/.test(p));
     if (inSection.length)
       body += `<h2>${title}</h2>${nested ? tree(inSection, folder) : list(inSection)}`;
+  }
+
+  if (input.grades?.rows.length) {
+    const round = (n: number) => String(Math.round(n * 100) / 100);
+    const { total, rows } = input.grades;
+    body += `<h2>Grades</h2>${total != null ? `<p>Total so far: <strong>${round(total)}%</strong></p>` : ''}<table><thead><tr><th>Assignment</th><th>Score</th><th></th></tr></thead><tbody>`;
+    for (const row of rows) {
+      const local = input.localPaths.get(row.url);
+      const points = `${row.score != null ? round(row.score) : '–'}${row.points != null ? ` / ${round(row.points)}` : ''}`;
+      // A pass/fail assignment is often worth 0 points: "0 / 0" would read as a failed one.
+      let score = points;
+      if (row.grade === 'complete') score = 'Complete';
+      else if (row.grade === 'incomplete') score = 'Incomplete';
+      else if (row.grade) score = `${row.grade} (${points})`;
+      else if (row.score == null && !row.points) score = '–';
+      const work = input.localPaths.get(`${row.url}/submissions/self`);
+      body += `<tr><td>${local ? link(local, row.name) : esc(row.name)}</td><td>${work ? link(work, score) : esc(score)}</td><td>${esc(row.state)}</td></tr>`;
+    }
+    body += '</tbody></table>';
+  }
+
+  const tools = (input.tools ?? []).filter((t) => !input.localPaths.has(t.url));
+  if (tools.length) {
+    body += `<h2>In other tools</h2><p>These open from the course menu in Canvas. What's in them isn't part of this copy, so look through them while you still can.</p><ul>${tools.map((t) => `<li><a href="${esc(t.url)}">${esc(t.name)}</a></li>`).join('')}</ul>`;
   }
 
   if (missing) {
     body +=
       '<h2 id="not-saved">Not saved</h2><table><thead><tr><th>Where</th><th>What</th><th>Why</th></tr></thead><tbody>';
     for (const n of input.notCaptured) {
-      body += `<tr><td>${esc(n.source)}</td><td><a href="${esc(n.url)}">${esc(n.text || n.url)}</a></td><td>${esc(reasonText(n.status))}${n.sourceCourseId ? ` (linked from course ${esc(n.sourceCourseId)})` : ''}</td></tr>`;
+      body += `<tr><td>${n.page ? `<a href="${esc(n.page)}">${esc(n.source)}</a>` : esc(n.source)}</td><td><a href="${esc(n.url)}">${esc(n.text || n.url)}</a></td><td>${esc(whyNotSaved(n))}${n.sourceCourseId ? ` (linked from course ${esc(n.sourceCourseId)})` : ''}</td></tr>`;
     }
     for (const f of input.failed) {
-      body += `<tr><td>Download</td><td>${esc(f.path)}</td><td>${esc(reasonText(f.reason))}</td></tr>`;
+      const on = input.foundIn?.get(f.path);
+      body += `<tr><td>${on ? `<a href="${esc(on.url)}">${esc(on.label)}</a>` : 'Download'}</td><td>${esc(f.path)}</td><td>${esc(reasonText(f.reason))}</td></tr>`;
     }
     body += '</tbody></table>';
   }

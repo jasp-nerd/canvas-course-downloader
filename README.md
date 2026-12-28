@@ -77,7 +77,7 @@ Nothing about you or your courses is sent to the developer or anyone else. The c
 
 ## Known limitations
 
-- Recordings in other tools (Panopto, Kaltura, Canvas Studio, YuJa, Zoom and the like) can't be downloaded; videos uploaded to Canvas itself can.
+- Recordings in other tools are a beta you turn on in the settings. From Panopto, Canvas Studio, Kaltura, YuJa and Echo360 you get the video and what's said in it, from Zoom and Vimeo only what's said. Microsoft Stream and Mediasite aren't supported.
 - You need to be logged in to Canvas. There's no API-token mode.
 - Saved pages are clean copies of the content, not pixel copies of Canvas.
 - Choosing your own folder needs Chrome or Edge.

@@ -24,6 +24,10 @@ function turndown(): TurndownService {
       return `\n\n[${label}](${el.getAttribute('src')})\n\n`;
     },
   });
+  service.addRule('equation', {
+    filter: (node) => node.nodeName.toLowerCase() === 'math' && !!node.getAttribute('data-latex'),
+    replacement: (_content, el) => `$${el.getAttribute('data-latex')}$`,
+  });
   return service;
 }
 

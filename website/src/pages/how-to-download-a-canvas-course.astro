@@ -1,0 +1,248 @@
+---
+// Every way to save a Canvas course, Canvas's own first. Each claim about Canvas links Instructure's
+// guide; check them again when CHECKED changes.
+import Base from '../layouts/Base.astro';
+import Doc from '../components/Doc.astro';
+import Section from '../components/Section.astro';
+import InstallCta from '../components/InstallCta.astro';
+import { href } from '../data/site';
+
+const CHECKED = '2026-11-02';
+const reviewed = new Date(CHECKED).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const kb = (slug: string) => `https://community.instructure.com/en/kb/articles/${slug}`;
+const GUIDE = {
+  epub: kb('662895-how-do-i-view-course-content-offline-as-an-epub-file'),
+  html: kb('661316-how-do-i-view-course-content-offline-as-an-html-file-as-a-student'),
+  files: kb('662848-how-do-i-download-a-file-or-folder'),
+  filesHidden: kb('662841-how-do-i-view-course-files'),
+  submissions: kb('661234-how-do-i-download-assignment-submissions-from-all-my-courses'),
+  export: kb('660734-how-do-i-export-a-canvas-course'),
+  grades: kb('661305-how-do-i-view-my-grades-in-a-current-course'),
+};
+
+const ways = [
+  {
+    name: 'Download Course Content',
+    who: 'Students',
+    gets: 'The course as an ePub e-book, plus a ZIP of its files.',
+    catch: "Only if your school turned it on. Not for courses that have ended. No discussion replies or submissions.",
+  },
+  {
+    name: 'Export Course Content on Modules',
+    who: 'Students',
+    gets: 'A ZIP of the modules that opens in a browser.',
+    catch: 'Only if your school and teacher allow it. Only what is in modules. Not for courses that have ended.',
+  },
+  {
+    name: 'Files, select all, Download',
+    who: 'Everyone',
+    gets: "A ZIP of the course's Files page.",
+    catch: 'Many teachers hide the Files page. Files linked from pages and modules are often not in it.',
+  },
+  {
+    name: 'Download Submissions',
+    who: 'Students',
+    gets: 'A ZIP of the files you handed in, for all your courses.',
+    catch: 'Only submitted files: no grades, feedback, quizzes or discussion posts.',
+  },
+  {
+    name: 'Export Course Content in Settings',
+    who: 'Teachers',
+    gets: 'An .imscc package for importing the course again.',
+    catch: 'Not readable on its own. No student work or grades. The link expires after 30 days.',
+  },
+  {
+    name: 'Canvas Course Downloader',
+    who: 'Students and teachers',
+    gets: 'The whole course as folders or a ZIP that opens without internet.',
+    catch: 'A browser extension, so it runs on a computer, not a phone.',
+  },
+];
+
+const url = new URL(Astro.url.pathname, Astro.site).toString();
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'How to download a Canvas course',
+  description:
+    "Every way to save a Canvas course: Canvas's own exports for students and teachers, what each leaves out, and how to download a whole course at once.",
+  datePublished: CHECKED,
+  dateModified: CHECKED,
+  inLanguage: 'en',
+  mainEntityOfPage: url,
+  publisher: { '@id': new URL('/#org', Astro.site).toString() },
+};
+const toc = [
+  { slug: 'compare', text: 'Every way, compared' },
+  { slug: 'canvas', text: "Canvas's own ways" },
+  { slug: 'left-out', text: 'What they leave out' },
+  { slug: 'whole', text: 'Download a whole course' },
+  { slug: 'other', text: 'Other tools' },
+  { slug: 'before', text: 'Before you lose access' },
+];
+---
+
+<Base
+  title="How to download a Canvas course: every way – Canvas Course Downloader"
+  description="Every way to save a Canvas course: Canvas's own exports for students and teachers, what each leaves out, and how to download a whole course at once."
+  ogTitle="How to download a Canvas course"
+  ogType="article"
+  jsonLd={jsonLd}
+  current="/how-to-download-a-canvas-course/"
+>
+  <Section class="page-top" title="title">
+    <div class="head">
+      <h1 id="title">How to download a Canvas course</h1>
+      <p class="lead">
+        Canvas has a few built-in ways to save parts of a course. Each saves something different, and
+        most only show up if your school or teacher turned them on. To save a whole course at once,
+        with its files, pages, discussions, quizzes, grades and your own submissions, use a browser
+        extension such as Canvas Course Downloader.
+      </p>
+      <p class="byline">By the maker of Canvas Course Downloader. Canvas's guides checked on {reviewed}.</p>
+    </div>
+  </Section>
+
+  <Doc toc={toc}>
+    <h2 id="compare">Every way, compared</h2>
+    <div class="table-scroll">
+      <table class="policy-table">
+        <colgroup>
+          <col style="width: 22%" />
+          <col style="width: 14%" />
+          <col />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Way</th>
+            <th scope="col">Who</th>
+            <th scope="col">What you get</th>
+            <th scope="col">The catch</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            ways.map((w) => (
+              <tr>
+                <th scope="row">{w.name}</th>
+                <td data-label="Who">{w.who}</td>
+                <td data-label="What you get">{w.gets}</td>
+                <td data-label="The catch">{w.catch}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+      <h2 id="canvas">Canvas's own ways</h2>
+
+      <h3>Download Course Content (students)</h3>
+      <p>
+        In Canvas, go to <strong>Account › Settings › Download Course Content</strong>, pick a course
+        and press <strong>Generate ePub</strong>. You get the course as an e-book, sorted by module,
+        and next to it <strong>Download Associated Files</strong> gives a ZIP of files the e-book can't
+        hold, such as Office documents and media.
+      </p>
+      <p>
+        The button is only there if your school turned on ePub exporting, and it doesn't work for a
+        course that has already ended. Discussion replies and your submissions aren't in it.
+        (<a href={GUIDE.epub}>Instructure's guide</a>)
+      </p>
+
+      <h3>Export Course Content on the Modules page (students)</h3>
+      <p>
+        Some courses show <strong>Export Course Content</strong> at the top of the Modules page. It
+        makes a ZIP; unzip it and open <code>index.html</code> to read the course without internet.
+      </p>
+      <p>
+        Your school has to allow it and your teacher has to switch it on for the course. It only
+        holds what's in modules, quizzes and discussions keep just their descriptions, and like the
+        ePub it stops working once the course has ended. A school uses this or the ePub, never both.
+        (<a href={GUIDE.html}>Instructure's guide</a>)
+      </p>
+
+      <h3>Download from the Files page (everyone)</h3>
+      <p>
+        Open the course's <strong>Files</strong>, tick <strong>All</strong> and press the download
+        button. Canvas zips the folders for you. (<a href={GUIDE.files}>Instructure's guide</a>)
+      </p>
+      <p>
+        Many teachers hide the Files link and share files through modules and pages instead. Then
+        there's no Files page to download from, and the files in modules and pages aren't in it anyway.
+        (<a href={GUIDE.filesHidden}>Instructure's guide</a>)
+      </p>
+
+      <h3>Download Submissions (students)</h3>
+      <p>
+        <strong>Account › Settings › Download Submissions › Create Export</strong> makes a ZIP of the
+        files you handed in for assignments, in a folder per course, including courses that have
+        ended. It leaves out grades, comments, quizzes and discussion posts, and the export expires
+        after 30 days. (<a href={GUIDE.submissions}>Instructure's guide</a>)
+      </p>
+      <p>
+        Your grades have no export for students; the Grades page only has a <strong>Print Grades</strong> button.
+        (<a href={GUIDE.grades}>Instructure's guide</a>)
+      </p>
+
+      <h3>Export Course Content in Settings (teachers)</h3>
+      <p>
+        Teachers can go to <strong>Settings › Export Course Content › Course</strong>. Canvas builds an{' '}
+        <code>.imscc</code> package, a standard format for importing the course into Canvas or
+        another learning system. You can't read it like a website, it leaves out student work and
+        grades, and the download link expires after 30 days.
+        (<a href={GUIDE.export}>Instructure's guide</a>) The <a href={href('/for-teachers/')}>page for teachers</a>{' '}
+        covers archiving a course you teach.
+      </p>
+
+      <h2 id="left-out">What Canvas's own ways leave out</h2>
+      <ul>
+        <li>Discussion replies, in every one of them.</li>
+        <li>Your grades, as a file you can keep.</li>
+        <li>Quiz results and, often, the questions.</li>
+        <li>Files linked from pages and modules when the Files page is hidden.</li>
+        <li>Courses that have already ended, for the ePub and the Modules export.</li>
+      </ul>
+
+      <h2 id="whole">Download a whole course with Canvas Course Downloader</h2>
+      <p>
+        Canvas Course Downloader is a free, open-source browser extension for Chrome, Edge, Firefox
+        and Brave. It uses the Canvas you're already logged in to, so there's no API token to create
+        and nothing to set up at your school.
+      </p>
+      <ol>
+        <li>Install it, then open a course in Canvas.</li>
+        <li>Press <strong>Download course</strong> next to the course name. For several courses, use <strong>Download courses</strong> on your dashboard; past courses are there too.</li>
+        <li>When it's done, open the <code>Open me</code> page in the folder. It works without internet.</li>
+      </ol>
+      <p>A copy holds:</p>
+      <ul>
+        <li>Files in their folders, including files linked from pages and modules.</li>
+        <li>Pages, assignments with their rubrics, announcements, and discussions with their replies.</li>
+        <li>Quizzes, New Quizzes included, with your score, and your answers when the teacher allows it.</li>
+        <li>Your own submissions with feedback, your grades as <code>Grades.csv</code>, and every deadline as a calendar file.</li>
+        <li>Videos uploaded in Canvas itself, with captions.</li>
+      </ul>
+      <p>
+        It can't save what you can't open yourself, such as locked or hidden files. Videos inside other
+        tools, such as Panopto or Kaltura, are only saved with a beta you turn on in the settings. The <code>Open me</code> page
+        lists anything that couldn't be saved, and why.
+      </p>
+      <div style="margin-top: 20px"><InstallCta campaign="guide-download" /></div>
+
+      <h2 id="other">Other tools</h2>
+      <p>
+        There are also desktop apps and scripts, such as Course Downloader for Canvas
+        (canvasdownloader.app) and several projects on GitHub. Most ask for a Canvas access token,
+        which you create in your Canvas settings; some schools don't let students make one.
+      </p>
+
+      <h2 id="before">Before you lose access</h2>
+      <p>
+        Courses close after a term and your login goes when you graduate, sometimes on the same day.
+        See <a href={href('/canvas-access-after-graduation/')}>Canvas access after graduation</a> for
+        what your university says, and save your courses while you can still open them.
+      </p>
+  </Doc>
+</Base>

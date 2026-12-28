@@ -10,8 +10,8 @@ export interface StartExportRequest {
   /** Started automatically: run in a background tab and close it when everything worked. */
   quiet?: boolean;
   /**
-   * Canvas's security token from the page, for the one write request we make:
-   * asking Canvas to build its course package. Only sent when that's turned on.
+   * Canvas's security token from the page, for the two requests that need one:
+   * a pass to read a student's New Quizzes, and building a teacher's course package.
    */
   csrfToken?: string;
 }

@@ -1,0 +1,106 @@
+---
+import Base from '../layouts/Base.astro';
+import Section from '../components/Section.astro';
+import Doc from '../components/Doc.astro';
+import Message from '../components/Message.astro';
+import { CHECKED, POLICIES } from '../data/policies';
+import { STATED, US_STATED, US_WITHIN_HALF_YEAR, US_WITHIN_MONTH, US_WITHIN_YEAR, WITHIN_YEAR } from '../data/windows';
+import { href, LINKS, STATS } from '../data/site';
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+// Each link says who passed it on, so the visit counts show which message helps people.
+const link = (path: string, ref: string, hash = '') => `${new URL(href(path), Astro.site)}?ref=${ref}${hash}`;
+
+const friend = `Hey, you're graduating soon, right? Your Canvas courses usually close some time after that. This saves them to your laptop, with your own work and feedback. It's free: ${link('/', 'friend')}`;
+const group = `For anyone who wants to keep their Canvas courses: they can close after the term, and at most schools your login goes some time after you graduate. This free extension saves a whole course to your laptop, so the slides and your own work stay yours. ${link('/', 'group')}`;
+const students = `This course may close for you after the term. If you want to keep the materials and your own work, save them before then. You can download the files in Canvas one by one, or use this free browser extension to save the whole course at once: ${link('/', 'class')}`;
+const colleague = `I use this to keep a copy of the Canvas courses I teach. It saves the pages, files, assignments and quizzes to your own computer. Students' work stays out unless you turn it on. It's free: ${link('/for-teachers/', 'colleague')}`;
+const library = `Hi,
+
+Could our page for graduating students say how to save your Canvas courses? Students lose them some time after they leave, and downloading them file by file is slow.
+
+I use Canvas Course Downloader for it, a free and open-source browser extension. It saves a whole course to your own computer with the Canvas login you already have. There is no account, and the maker doesn't get any of your data. It can't save what you can't open in Canvas yourself.
+
+What it can access is explained for IT here: ${link('/for-teachers/', 'library', '#it')}
+
+Does that fit on the page, or is there someone else I should ask?
+
+Thanks!`;
+
+const toc = [
+  { slug: 'friend', text: 'A friend' },
+  { slug: 'class', text: 'Your class' },
+  { slug: 'colleague', text: 'A colleague' },
+  { slug: 'library', text: 'Your library or IT desk' },
+  { slug: 'journalists', text: 'For journalists' },
+];
+---
+
+<Base
+  title="Tell someone before their Canvas courses close"
+  description="Short messages you can copy for a friend, your class, a colleague or your library, and the facts for journalists who write about losing access to Canvas."
+  current="/share/"
+>
+  <Section class="page-top" title="title">
+    <div class="head">
+      <h1 id="title">Tell someone before their courses close</h1>
+      <p class="lead">
+        It's easy to find out too late that Canvas closes. Here are a few messages to copy. Change them
+        however you like.
+      </p>
+    </div>
+  </Section>
+
+  <Doc toc={toc}>
+    <h2 id="friend">A friend who's graduating</h2>
+    <Message id="friend" text={friend} />
+
+    <h2 id="class">Your class</h2>
+    <p>For the group chat:</p>
+    <Message id="group" text={group} />
+    <p>If you teach, for the last announcement of the term:</p>
+    <Message id="class" text={students} />
+
+    <h2 id="colleague">A colleague who teaches</h2>
+    <Message id="colleague" text={colleague} />
+
+    <h2 id="library">Your library or IT desk</h2>
+    <p>
+      They write the pages people read before they leave. A question from their own student or
+      teacher counts for more than one from me.
+    </p>
+    <Message id="library" text={library} />
+
+    <h2 id="journalists">For journalists</h2>
+    <p>
+      We read what {POLICIES.length} universities write about when students lose Canvas or their login. You can use
+      the numbers and the list, with a link to{' '}
+      <a href={href('/canvas-access-after-graduation/')}>the page with every rule and its source</a>.
+    </p>
+    <ul>
+      <li>
+        {STATED} of them say how long a login lasts. <strong>{WITHIN_YEAR} close it within a year</strong> of leaving.
+      </li>
+      <li>
+        In the United States that's {US_WITHIN_YEAR} of {US_STATED}. {US_WITHIN_HALF_YEAR} close it within six months, and{' '}
+        {US_WITHIN_MONTH} of those within a month.
+      </li>
+      <li>
+        These are schools whose rules we could find, not a random sample. The rules were checked on{' '}
+        {day(CHECKED)}, so check yours with the school before you print it.
+      </li>
+      <li>
+        The whole list is there <a href={href('/canvas-access-rules.csv')}>as a spreadsheet (CSV)</a> and{' '}
+        <a href={href('/canvas-access-rules.json')}>as JSON</a>.
+      </li>
+      <li>
+        Canvas Course Downloader is made by Jasper, a student in Amsterdam. It's free and open source, has{' '}
+        {STATS.users} users (counted on {day(STATS.checked)}) and isn't affiliated with Instructure, the company behind Canvas.
+      </li>
+    </ul>
+    <p>
+      Questions? <a href={LINKS.issues}>Ask on GitHub</a>, and I'll answer there or by email.{' '}
+      <a href={href('/about/')}>More about who makes it</a>.
+    </p>
+  </Doc>
+</Base>

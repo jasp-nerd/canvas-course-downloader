@@ -22,7 +22,7 @@
   const fits = $derived(
     parts > 1
       ? `, split into ${parts} ${unit}s`
-      : Number.isFinite(target.maxFiles)
+      : target.accepts.length
         ? `, all in one ${unit}`
         : '',
   );

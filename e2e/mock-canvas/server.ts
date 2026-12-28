@@ -154,6 +154,7 @@ function apiRoute(
       }
     );
   }
+  if (path === '/api/v1/users/self/groups') return [];
   if ((m = path.match(/^\/api\/v1\/files\/(\d+)$/))) {
     const id = Number(m[1]);
     return D.findFile(id, origin, state.newFileIn.includes(Math.floor(id / 1000)))?.file;
@@ -184,6 +185,16 @@ function apiRoute(
   if (rest === 'discussion_topics')
     return D.discussions(c, query.get('only_announcements') === 'true');
   if ((m = rest.match(/^discussion_topics\/(\d+)\/view$/))) return D.discussionView(Number(m[1]));
+  if (rest === 'tabs')
+    return [
+      { id: 'home', label: 'Home', type: 'internal', html_url: `/courses/${c.id}` },
+      {
+        id: 'context_external_tool_5',
+        label: 'Reading List',
+        type: 'external',
+        html_url: `/courses/${c.id}/external_tools/5`,
+      },
+    ];
   if (rest === 'modules') return D.modules(c);
   if ((m = rest.match(/^modules\/(\d+)\/items$/))) return D.moduleItems(c, Number(m[1]), origin);
   if (rest === 'quizzes') return D.quizzes(c);
@@ -477,6 +488,14 @@ export async function startMockCanvas(port = 0): Promise<MockCanvas> {
             JSON.stringify({ errors: [{ message: 'The specified resource does not exist.' }] }),
           );
         }
+        // No course here has a front page, which Canvas answers like this.
+        if (path.endsWith('/front_page'))
+          return send(
+            res,
+            404,
+            'application/json',
+            JSON.stringify({ message: 'No front page has been set' }),
+          );
         mock.unexpected.push(`${req.method} ${target}`);
         return send(
           res,

@@ -15,6 +15,7 @@
     secondsLeft,
     stopping,
     onStop,
+    onSkipTranscripts,
   }: {
     courses: CourseState[];
     /** The course being looked at or saved; none while getting ready. */
@@ -22,6 +23,8 @@
     secondsLeft: number | null;
     stopping: boolean;
     onStop: () => void;
+    /** Goes on to saving the files, without waiting for what's said in videos. */
+    onSkipTranscripts: () => void;
   } = $props();
 
   const fraction = (c: CourseState) => (c.total ? (c.done + c.failed) / c.total : 0);
@@ -85,6 +88,26 @@
           >
             <i style:width="{percent}%"></i>
           </div>
+        {:else if active?.writing}
+          {@const { number, of, percent } = active.writing}
+          <h1 class="title">Writing down what’s said in {of === 1 ? 'a video' : `${of} videos`}</h1>
+          <p class="num count">
+            {of === 1 ? '' : `Video ${number} of ${of}, `}{percent
+              ? `${percent}%`
+              : of === 1
+                ? 'Fetching the video…'
+                : 'fetching it…'}
+          </p>
+          <div
+            class="bar"
+            role="progressbar"
+            aria-label="Transcript"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={percent}
+          >
+            <i style:width="{percent}%"></i>
+          </div>
         {:else if active}
           <h1 class="title">Looking at {name}</h1>
           <p class="count">{active.message}</p>
@@ -101,6 +124,16 @@
         {#if active.current.size}<span class="small num">{formatBytes(active.current.size)}</span
           >{/if}
       </div>
+    {:else if active?.writing}
+      <div class="current">
+        <Icon name="file" size={18} />
+        <span class="ellipsis">{active.writing.name}</span>
+        <button type="button" class="link skip" onclick={onSkipTranscripts}>Skip transcripts</button
+        >
+      </div>
+      <p class="small">
+        This happens on your own computer and can take a few minutes for a long lecture.
+      </p>
     {:else if saving && active}
       <div class="current">
         <Icon name="archive" size={18} />
@@ -174,7 +207,9 @@
             {/each}
           </ul>
         {:else}
-          <p class="small">{active.message}</p>
+          <p class="small">
+            {active.writing ? 'The files are saved right after this.' : active.message}
+          </p>
         {/if}
       </section>
     {/if}
@@ -284,6 +319,13 @@
   .current .small {
     margin-left: auto;
     white-space: nowrap;
+  }
+  .current .skip {
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--red-ink);
   }
   .ellipsis {
     white-space: nowrap;

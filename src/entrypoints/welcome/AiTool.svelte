@@ -9,7 +9,9 @@
   const limit = (target: AiTarget) =>
     Number.isFinite(target.maxFiles)
       ? `Up to ${target.maxFiles} files per ${target.unit}`
-      : 'Markdown only, no file limit';
+      : target.accepts.length
+        ? `No file limit per ${target.unit}`
+        : 'Markdown only, no file limit';
 </script>
 
 <h1 class="display" tabindex="-1">Which AI tool do you use?</h1>

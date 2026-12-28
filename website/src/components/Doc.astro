@@ -1,0 +1,21 @@
+---
+// A page to read: its headings on the left, staying in view, and the text on the right.
+import Section from './Section.astro';
+
+interface Props {
+  toc: { slug: string; text: string }[];
+  /** Rendered from the repo's Markdown, whose own title the page already shows. */
+  markdown?: boolean;
+}
+const { toc, markdown = false } = Astro.props;
+---
+
+<Section lit="l">
+  <div class="doc-grid">
+    <nav class="toc not-print" aria-label="On this page" data-md="skip">
+      <p>On this page</p>
+      <ul>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+    </nav>
+    <article class:list={['prose', { doc: markdown }]}><slot /></article>
+  </div>
+</Section>

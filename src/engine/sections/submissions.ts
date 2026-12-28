@@ -1,5 +1,5 @@
 // Submissions: a student's own work, or every student's work for a teacher.
-import { CanvasError } from '../../canvas/client';
+import { isFatal } from '../../canvas/client';
 import { formatDate } from '../../export/format';
 import { cleanCanvasHtml } from '../../export/html';
 import type { MediaRef } from '../../export/media';
@@ -7,6 +7,8 @@ import {
   addCanvasFile,
   addDocument,
   addText,
+  courseUrl,
+  noteNotCaptured,
   type CanvasFile,
   type CourseExport,
 } from '../context';
@@ -24,6 +26,8 @@ const ONLINE_TYPES = new Set([
   'student_annotation',
   'discussion_topic',
 ]);
+/** Never graded. Everything else can have a grade and feedback, also without anything handed in. */
+const UNGRADED_TYPES = new Set(['not_graded', 'wiki_page']);
 
 interface MediaComment {
   media_id?: string | number;
@@ -50,17 +54,28 @@ interface Submission extends Attempt {
   missing?: boolean;
   submission_history?: Attempt[];
   submission_comments?: {
+    id?: string | number;
     author_name?: string;
     created_at?: string;
     attempt?: number;
     comment?: string;
     media_comment?: MediaComment;
+    /** Feedback files: an annotated PDF, a score sheet. */
+    attachments?: CanvasFile[];
   }[];
+  /** The same comments with their formatting and pasted pictures, which the plain ones leave out. */
+  submission_html_comments?: { id?: string | number; comment?: string }[];
   rubric_assessment?: Record<string, { points?: number; comments?: string }>;
 }
 
 const SUBMISSION_INCLUDES = {
-  'include[]': ['user', 'submission_comments', 'submission_history', 'rubric_assessment'],
+  'include[]': [
+    'user',
+    'submission_comments',
+    'submission_html_comments',
+    'submission_history',
+    'rubric_assessment',
+  ],
 };
 
 const mediaRef = (mc: MediaComment | undefined): MediaRef | null =>
@@ -74,14 +89,11 @@ const mediaRef = (mc: MediaComment | undefined): MediaRef | null =>
       }
     : null;
 
-const fatal = (error: unknown) =>
-  error instanceof CanvasError && (error.kind === 'session' || error.kind === 'aborted');
-
 /**
  * Writes one submission into `folder`: every attempt's files (prefixed
  * "Attempt N - " when there are several), media recordings, and a page with each
  * attempt's grade and text, the rubric assessment and the comment thread.
- * Returns false when the student never submitted anything.
+ * Returns false when there is nothing to show: no work and no feedback.
  */
 async function renderSubmission(
   ctx: CourseExport,
@@ -92,13 +104,26 @@ async function renderSubmission(
   section: string,
 ) {
   const history = s.submission_history?.length ? s.submission_history : [s];
-  const attempts = history.filter(
-    (h) => h.submitted_at || h.attachments?.length || h.body || h.url || h.media_comment,
-  );
-  if (attempts.length === 0) return false;
+  const comments = s.submission_comments ?? [];
+  // A classic quiz is saved under Quizzes; only the feedback on it belongs here.
+  const isQuiz = a.submission_types?.includes('online_quiz') === true;
+  const attempts = history
+    .filter(
+      (h) =>
+        !isQuiz && (h.submitted_at || h.attachments?.length || h.body || h.url || h.media_comment),
+    )
+    // The latest grade is on the submission itself. In the history Canvas leaves
+    // it out when the teacher posts grades by hand.
+    .map((h) =>
+      h.score == null && h.grade == null && (h.attempt ?? s.attempt) === s.attempt
+        ? { ...h, score: s.score, grade: s.grade }
+        : h,
+    );
+  if (attempts.length === 0 && !comments.length && !s.rubric_assessment) return false;
   const multi = attempts.length > 1;
   const label = (h: Attempt) => (multi ? `Attempt ${h.attempt ?? '?'} - ` : '');
-  const source = `Submission: ${a.name} — ${student}`;
+  const page = courseUrl(ctx, `assignments/${a.id}`);
+  const source = { label: `Submission: ${a.name} — ${student}`, url: page };
 
   for (const h of attempts) {
     const ref = mediaRef(h.media_comment);
@@ -115,12 +140,15 @@ async function renderSubmission(
 
   let body = `<p><strong>Student:</strong> ${escapeHtml(student)}${section ? ` · ${escapeHtml(section)}` : ''}</p>`;
   body += `<p><strong>Status:</strong> ${escapeHtml(s.workflow_state || '—')}</p>`;
+  const grade = (h: Attempt) =>
+    h.score != null || h.grade != null
+      ? `<p><strong>Grade:</strong> ${escapeHtml(String(h.grade ?? ''))} (${h.score ?? ''} / ${a.points_possible ?? '—'})${h.late ? ' · <em>late</em>' : ''}</p>`
+      : '';
+  if (attempts.length === 0) body += grade(s);
   for (const h of attempts) {
     if (multi) body += `<h3>Attempt ${escapeHtml(String(h.attempt ?? '?'))}</h3>`;
     if (h.submitted_at) body += `<p><strong>Submitted:</strong> ${formatDate(h.submitted_at)}</p>`;
-    if (h.score != null || h.grade != null) {
-      body += `<p><strong>Grade:</strong> ${escapeHtml(String(h.grade ?? ''))} (${h.score ?? ''} / ${a.points_possible ?? '—'})${h.late ? ' · <em>late</em>' : ''}</p>`;
-    }
+    body += grade(h);
     if (h.body) {
       body += `<div>${cleanCanvasHtml(h.body)}</div>`;
       if (ctx.options.contentTypes.linkedFiles) await extractLinkedFiles(ctx, h.body, source);
@@ -142,21 +170,48 @@ async function renderSubmission(
       body += `<p><strong>Media submission:</strong> ${queued ? `<a href="${escapeHtml(name)}">${escapeHtml(name)}</a>` : escapeHtml(name)}${queued ? '' : ' <em>(could not be downloaded)</em>'}</p>`;
     }
   }
+  // Marks a teacher draws or types on a file are in Canvas's viewer, not in the file.
+  if (
+    (s.score != null || s.grade != null) &&
+    attempts.some((h) => h.attachments?.length) &&
+    s.user_id
+  )
+    body += `<p><em>Notes your teacher wrote on the file itself aren't in this copy: <a href="${page}/submissions/${s.user_id}">look for them in Canvas</a>.</em></p>`;
   body += renderRubricAssessment(a.rubric, s.rubric_assessment);
 
-  const comments = s.submission_comments ?? [];
   if (comments.length) {
     body += '<h3>Comments</h3><ul>';
     for (const c of comments) {
-      let text = cleanCanvasHtml(c.comment ?? '');
+      const rich = s.submission_html_comments?.find((h) => h.id != null && h.id === c.id)?.comment;
+      let text = cleanCanvasHtml(rich ?? c.comment ?? '');
+      const author = (c.author_name || 'comment').substring(0, 40);
+      const commentSource = {
+        label: `Submission comment: ${a.name} — ${student}`,
+        url: page,
+      };
+      if (rich && ctx.options.contentTypes.linkedFiles)
+        await extractLinkedFiles(ctx, rich, commentSource);
+      for (const att of c.attachments ?? []) {
+        const name = att.display_name || att.filename || `attachment_${att.id}`;
+        const url = courseUrl(ctx, `files/${att.id}`);
+        if (att.url) addCanvasFile(ctx, att, folder, `Comment - ${author} - ${name}`);
+        else
+          noteNotCaptured(ctx, {
+            source: commentSource.label,
+            page,
+            text: name,
+            url,
+            status: att.locked_for_user ? 'locked' : 'no-url',
+          });
+        text += ` <a href="${url}">${escapeHtml(name)}</a>`;
+      }
       // Audio or video feedback is a media comment without text; save it next to the work.
       const ref = mediaRef(c.media_comment);
       if (ref) {
-        const author = (c.author_name || 'comment').substring(0, 40);
         const queued = await resolveMedia(
           ctx,
           ref,
-          `Submission comment: ${a.name} — ${student}`,
+          commentSource,
           folder,
           `Comment - ${author} - `,
         );
@@ -172,6 +227,8 @@ async function renderSubmission(
     bodyHtml: body,
     stem: student || 'submission',
     folder,
+    // The overview's grades link to a student's own work.
+    ...(ctx.isTeacher ? {} : { canvasUrls: [`${page}/submissions/self`] }),
   });
   return true;
 }
@@ -181,7 +238,7 @@ export async function exportOwnSubmissions(
   assignments: Assignment[],
 ): Promise<void> {
   for (const a of assignments) {
-    if (!(a.submission_types ?? []).some((t) => ONLINE_TYPES.has(t))) continue;
+    if ((a.submission_types ?? []).every((t) => UNGRADED_TYPES.has(t))) continue;
     let s: Submission;
     try {
       s = await ctx.canvas.get<Submission>(
@@ -189,7 +246,7 @@ export async function exportOwnSubmissions(
         SUBMISSION_INCLUDES,
       );
     } catch (error) {
-      if (fatal(error)) throw error;
+      if (isFatal(error)) throw error;
       continue;
     }
     const student = s.user?.sortable_name || s.user?.name || 'You';

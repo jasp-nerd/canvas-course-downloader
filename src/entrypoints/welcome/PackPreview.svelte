@@ -16,7 +16,9 @@
   const foot = $derived(
     Number.isFinite(target.maxFiles)
       ? `Up to ${target.maxFiles} files fit in one ${target.unit}; a bigger course is split into ${target.unit}s.`
-      : 'Text only: slides and PDFs are left out.',
+      : target.accepts.length
+        ? `Everything fits in one ${target.unit}.`
+        : 'Text only: slides and PDFs are left out.',
   );
 </script>
 

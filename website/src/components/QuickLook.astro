@@ -1,0 +1,12 @@
+---
+// Opens a file from the file window on top of the page. Without the script the links just open.
+---
+
+<dialog class="look" aria-labelledby="look-name" data-look data-md="skip">
+  <div class="look-bar">
+    <b id="look-name" data-look-name></b>
+    <a class="btn btn-light" target="_blank" rel="nofollow" data-look-open>Open in a tab</a>
+    <button class="btn btn-icon" type="button" aria-label="Close" data-look-close><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+  </div>
+  <div class="look-body" data-look-body></div>
+</dialog>

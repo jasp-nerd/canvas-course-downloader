@@ -94,14 +94,14 @@ The whole extension is rewritten. Downloads run in their own tab and fetch sever
 PRIVATE
 - No account and no API token. It uses the Canvas you're already logged in to, on any school's Canvas address.
 - Nothing about you or your courses is sent to the developer or anyone else. No analytics, no tracking.
-- It talks only to your Canvas, plus GitHub once a day for the project's star count.
+- It talks only to your Canvas, the reading lists and recordings your course links to, and GitHub once a day for the project's star count.
 - It doesn't submit, post or change anything in your courses.
 - Open source under the MIT license: https://github.com/jasp-nerd/canvas-course-downloader
 
-Why Chrome says it can "read and change all your data on all websites": schools run Canvas on their own web addresses, so the extension checks each page to see whether it's Canvas. On every other site it stops at once and reads nothing.
+Why Chrome says it can "read and change all your data on all websites": schools run Canvas on their own web addresses, so the extension checks each page to see whether it's Canvas. On every other site it stops at once and reads nothing, except a reading list or recording that a course you're downloading links to.
 
 GOOD TO KNOW
-- Recordings in other tools (Panopto, Kaltura, Canvas Studio, YuJa, Zoom) can't be downloaded. Videos uploaded to Canvas itself can.
+- From recordings in other tools (Panopto, Canvas Studio, Kaltura, YuJa, Echo360, Zoom) you get the video and what's said in it, whenever you can watch it. Videos uploaded to Canvas itself are always saved.
 - You need to be logged in to Canvas.
 - Saved pages are clean copies of the content, not pixel copies of the Canvas layout.
 
@@ -189,10 +189,10 @@ Archive the courses you teach before a term closes or your school changes system
 
 <b>Private</b>
 <ul><li>No account and no API token. It uses the Canvas you're already logged in to, on any school's Canvas address.</li><li>Nothing about you or your courses is sent to the developer or anyone else. No analytics, no tracking.</li><li>It talks only to your Canvas, plus GitHub once a day for the project's star count.</li><li>It doesn't submit, post or change anything in your courses.</li><li>Open source under the MIT license: <a href="https://github.com/jasp-nerd/canvas-course-downloader">read the code</a>.</li></ul>
-Why it asks for access to all websites: schools run Canvas on their own web addresses, so the extension checks each page to see whether it's Canvas. On every other site it stops at once and reads nothing.
+Why it asks for access to all websites: schools run Canvas on their own web addresses, so the extension checks each page to see whether it's Canvas. On every other site it stops at once and reads nothing, except a reading list or recording that a course you're downloading links to.
 
 <b>Good to know</b>
-<ul><li>Recordings in other tools (Panopto, Kaltura, Canvas Studio, YuJa, Zoom) can't be downloaded. Videos uploaded to Canvas itself can.</li><li>You need to be logged in to Canvas.</li><li>Downloads go to your Downloads folder. Choosing another folder needs Chrome or Edge.</li></ul>
+<ul><li>From recordings in other tools (Panopto, Canvas Studio, Kaltura, YuJa, Echo360, Zoom) you get the video and what's said in it, whenever you can watch it. Videos uploaded to Canvas itself are always saved.</li><li>You need to be logged in to Canvas.</li><li>Downloads go to your Downloads folder. Choosing another folder needs Chrome or Edge.</li></ul>
 Free, without ads, made by a student. If it saved you an afternoon, a review helps other students find it. Something missing? The "Open me" page says what and why. Still stuck: <a href="https://github.com/jasp-nerd/canvas-course-downloader/issues">report a problem</a>.
 
 Canvas is a trademark of Instructure, Inc. This add-on is independent and not affiliated with or endorsed by Instructure.

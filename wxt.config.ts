@@ -26,6 +26,10 @@ export default defineConfig({
     declarative_net_request: {
       rule_resources: [{ id: 'ruleset_cors', enabled: true, path: 'rules.json' }],
     },
+    // For the speech model that writes transcripts (public/speech/): WebAssembly, but no eval.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    },
     action: { default_title: 'Canvas Course Downloader' },
     // Where the browser's own menus send people who want to know more about the extension.
     homepage_url: 'https://coursedownloader.com/',

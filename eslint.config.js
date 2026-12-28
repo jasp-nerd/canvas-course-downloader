@@ -14,6 +14,8 @@ export default defineConfig(
       'marketing/',
       'media/',
       'node_modules/',
+      // The speech model's own files, as published.
+      'public/speech/',
       // Separate projects with their own tooling: the website (Astro) and the videos.
       'website/',
       'video/',

@@ -8,9 +8,9 @@ export const LINKS = {
   github: 'https://github.com/jasp-nerd/canvas-course-downloader',
   sponsors: 'https://github.com/sponsors/jasp-nerd',
   koFi: 'https://ko-fi.com/jaspnerd',
-  /** Google Form for "something's wrong" feedback; entry ids are its browser and version questions. */
+  /** Google Form for feedback; entry ids are its browser, version and "What happened?" questions. */
   feedbackForm:
-    'https://docs.google.com/forms/d/e/1FAIpQLScL8oNgjJ2KCYJGA3jxvQqy_Q2Ej9eYQ1C15p-7s4gDWBdzyQ/viewform?usp=pp_url&entry.626675324={browser}&entry.900642309={version}',
+    'https://docs.google.com/forms/d/e/1FAIpQLScL8oNgjJ2KCYJGA3jxvQqy_Q2Ej9eYQ1C15p-7s4gDWBdzyQ/viewform?usp=pp_url&entry.626675324={browser}&entry.900642309={version}&entry.26495716={about}',
   privacy: `${WEBSITE}/privacy/`,
   changelog: `${WEBSITE}/changelog/`,
   /** The For teachers page's note for IT and privacy staff, who often have to approve tools. */
@@ -55,19 +55,21 @@ export function tracked(url: string, place: string): string {
 /**
  * Where "Tell me what went wrong" goes: the feedback form with version and
  * browser filled in (write {version} and {browser} into its prefill URL), or a
- * new GitHub issue until the form exists.
+ * new GitHub issue until the form exists. `about` starts the answer off, for a
+ * link that's about one thing.
  */
-export function feedbackUrl(version: string, browserName: string): string {
+export function feedbackUrl(version: string, browserName: string, about = ''): string {
   if (LINKS.feedbackForm) {
     return LINKS.feedbackForm
       .replace('{version}', encodeURIComponent(version))
-      .replace('{browser}', encodeURIComponent(browserName));
+      .replace('{browser}', encodeURIComponent(browserName))
+      .replace('{about}', encodeURIComponent(about));
   }
   const url = new URL(`${LINKS.github}/issues/new`);
   url.searchParams.set('title', 'Problem: ');
   url.searchParams.set(
     'body',
-    `What went wrong?\n\n\nVersion: ${version}\nBrowser: ${browserName}`,
+    `What went wrong?\n${about}\n\nVersion: ${version}\nBrowser: ${browserName}`,
   );
   return url.toString();
 }

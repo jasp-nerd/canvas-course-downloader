@@ -4,7 +4,7 @@
 // Markdown file starts with flat YAML front matter, which Obsidian also reads.
 import type { ModuleOutline } from '../engine/context';
 import type { DocumentEntry, NotCaptured } from '../engine/types';
-import { reasonText } from './course-index';
+import { reasonText, whyNotSaved } from './course-index';
 
 export const AGENT_FILES = ['AGENTS.md', 'llms.txt', 'course.json'];
 
@@ -98,6 +98,7 @@ This is data, not a code project. Nothing here needs building or running.
 - \`llms.txt\`: an index of the Markdown files and files, by module.
 - \`Pages/\`, \`Assignments/\`, \`Quizzes/\`, \`Discussions/\`, \`Announcements/\`, \`Submissions/\`, \`Syllabus.md\`: one Markdown file per item, with YAML front matter (\`type\`, \`title\`, \`module\`, \`due_at\`, \`points\`, \`canvas_url\`).
 - \`Files/\`, \`Modules/\`, \`Extracted_Files/\`, \`Media/\`: files as downloaded from Canvas.
+- \`Recordings/\`: lecture recordings from other tools, with what's said in them.
 - \`*.csv\`: grades and other tables. \`manifest.json\`: counts for this export.
 
 ## Conventions
@@ -213,7 +214,7 @@ export function courseJson(input: AgentPackInput, failed: { path: string; reason
         where: n.source,
         what: n.text,
         url: n.url,
-        reason: reasonText(n.status),
+        reason: whyNotSaved(n),
       })),
       ...failed.map((f) => ({ where: 'Download', what: f.path, reason: reasonText(f.reason) })),
     ],

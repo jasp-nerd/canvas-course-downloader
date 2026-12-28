@@ -1,0 +1,24 @@
+---
+// The other browsers, as a quiet row of logos. The visitor's own one is hidden by scripts/common.ts,
+// since the button above already is that browser.
+import { BROWSERS, storeUrl } from '../data/browsers';
+import { href } from '../data/site';
+
+interface Props {
+  campaign: string;
+}
+const { campaign } = Astro.props;
+---
+
+<p class="others only-desktop">
+  Also for
+  {
+    BROWSERS.map((b) => (
+      <>{' '}<a href={storeUrl(b, campaign)} data-other={b.id} hidden={b.id === 'chrome'} data-umami-event="install" data-umami-event-from={campaign}>
+        <img src={href(`/logos/${b.id}.svg`)} alt="" width="18" height="18" />
+        {b.name}
+      </a></>
+    ))
+  }
+</p>
+<p class="others only-phone" data-md="skip">It runs in the browser on a laptop or desktop.</p>

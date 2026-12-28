@@ -3,6 +3,9 @@ import Base from '../layouts/Base.astro';
 import Closer from '../components/Closer.astro';
 import { CHECKED, ON_CANVAS, POLICIES } from '../data/policies';
 import InstallCta from '../components/InstallCta.astro';
+import Section from '../components/Section.astro';
+import WindowBars from '../components/WindowBars.astro';
+import { STATED, WINDOWS, windowOf, WITHIN_HALF_YEAR, WITHIN_MONTH, WITHIN_YEAR } from '../data/windows';
 import { href } from '../data/site';
 
 const reviewed = new Date(CHECKED).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -17,17 +20,41 @@ const canvasGroups = [...new Set(ON_CANVAS.map((s) => s.country))].map((country)
   };
 });
 const url = new URL(Astro.url.pathname, Astro.site).toString();
-const jsonLd = {
-  '@context': 'https://schema.org',
+const file = (ext: string) => new URL(href(`/canvas-access-rules.${ext}`), Astro.site).toString();
+const article = {
   '@type': 'Article',
   headline: 'How long do you keep access to Canvas after graduation?',
   description: `What happens to Canvas courses when a term ends or you graduate, with the official policies of ${POLICIES.length} universities and a checklist to save your work in time.`,
   datePublished: CHECKED,
-  dateModified: CHECKED,
+  dateModified: '2026-12-26',
   inLanguage: 'en',
   mainEntityOfPage: url,
   publisher: { '@id': new URL('/#org', Astro.site).toString() },
 };
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    article,
+    {
+      '@type': 'Dataset',
+      name: 'When universities end access to Canvas',
+      description: `The written rules of ${POLICIES.length} universities on when students lose their Canvas courses and their login after a term or after graduating, quoted from and linked to each university's own pages.`,
+      url,
+      license: 'https://opensource.org/licenses/MIT',
+      isAccessibleForFree: true,
+      dateModified: CHECKED,
+      creator: { '@id': new URL('/#org', Astro.site).toString() },
+      distribution: [
+        { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: file('csv') },
+        { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: file('json') },
+      ],
+    },
+  ],
+};
+const percent = Math.round((WITHIN_YEAR / STATED) * 100);
+const names = (id: string) => WINDOWS.find((w) => w.id === id)!.schools.map((n) => n.replace(/ \((K-LMS|NTU COOL|Studium) = Canvas\)/, '')).sort();
+// "A, B and C"
+const list = (items: string[]) => `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 // The site's own name, without the help desk in front: "services.northwestern.edu" is "northwestern.edu".
 const site = (u: string) => {
   const parts = new URL(u).hostname.split('.');
@@ -37,70 +64,113 @@ const site = (u: string) => {
 ---
 
 <Base
-  title="Canvas access after graduation: how long you keep your courses – Canvas Course Downloader"
-  description={`What happens to Canvas courses when a term ends or you graduate, with linked policies from ${POLICIES.length} universities and a checklist to save your work in time.`}
+  title={`Can you access Canvas after graduation? What ${POLICIES.length} universities say`}
+  description={`Usually only for a while: ${WITHIN_YEAR} of ${STATED} universities that say how long your login lasts close it within a year. Look up yours, with the source.`}
   ogTitle="How long do you keep access to Canvas after graduation?"
   ogType="article"
   jsonLd={jsonLd}
   current="/canvas-access-after-graduation/"
 >
-  <section class="wrap page-head head-split">
-    <div>
-      <h1>Canvas access after graduation</h1>
+  <Section class="page-top" title="title">
+    <div class="head-split">
+      <div class="head">
+        <h1 id="title">Can you access Canvas after graduation?</h1>
+        <p class="lead">
+          Usually, but only for a while. We read the rules of {POLICIES.length} universities. Of the {STATED} that say
+          how long your login lasts, <strong>{WITHIN_YEAR} ({percent}%) close it within a year</strong> of leaving, {WITHIN_HALF_YEAR} within
+          six months and {WITHIN_MONTH} within a month. {names('open').length} set no end date.
+        </p>
+        <p class="byline">By the maker of Canvas Course Downloader. Rules checked on {reviewed}.</p>
+      </div>
+      <Closer />
+    </div>
+  </Section>
+
+  <Section title="long-title" lit="l">
+    <div class="ends-grid">
+      <div class="head">
+        <h2 id="long-title">How long your login lasts</h2>
+        <p class="lead">Universities per length of time after graduating or leaving, over the {STATED} that say how long.</p>
+        <WindowBars />
+        <p class="downloads">
+          <a href={href('/canvas-access-rules.csv')}>All rules as CSV</a>{' '}
+          <a href={href('/canvas-access-rules.json')}>As JSON</a>
+        </p>
+      </div>
+      <div class="prose">
+        <h3 style="margin-top: 0">Within a month</h3>
+        <p>{list(names('month'))}.</p>
+        <h3>No end date</h3>
+        <p>{list(names('open'))}. Courses can still be hidden or deleted there, so a login alone isn't a backup.</p>
+        <h3>How we counted</h3>
+        <p>
+          We read each university's own help and IT pages and sorted only the ones that give a
+          length. The other {POLICIES.length - STATED} have a rule without one, such as "shortly after", a calendar
+          date, or only a rule for courses. We chose schools whose rules we could find, so this
+          isn't a random sample.
+        </p>
+      </div>
+    </div>
+  </Section>
+
+  <Section title="clocks-title">
+    <div class="ends-grid">
+      <div class="prose">
+        <h2 id="clocks-title">Two clocks decide it</h2>
+        <p>
+          <strong>The course.</strong> When a term ends, Canvas puts its courses in a read-only state by default:
+          you can still look, but not submit. A teacher or the school can also hide a course from students
+          once it ends, and many schools delete old courses after a few years. Instructure explains how{' '}
+          <a href="https://community.instructure.com/en/kb/articles/662735-how-do-term-dates-course-dates-and-section-dates-work-in-canvas">term, course and section dates</a>{' '}
+          work and how teachers can{' '}
+          <a href="https://community.instructure.com/en/kb/articles/661118-how-do-i-restrict-student-access-to-a-course-before-or-after-the-course-dates">restrict access after a course ends</a>.
+        </p>
+        <p>
+          <strong>Your login.</strong> When you graduate or leave, your school account is closed after a while,
+          and with it your way into Canvas. That clock often starts when your enrolment ends, not on the day
+          of the ceremony.
+        </p>
+        <p>You keep a course only while both last.</p>
+      </div>
+      <div class="prose">
+        <h2 id="checklist">Before you lose access</h2>
+        <ul class="checklist">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Look up your school's rule above, or on its IT help pages. Note the date.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Find your older courses: they leave the Dashboard but stay under Courses › All Courses › <a href="https://community.instructure.com/en/kb/articles/662809-how-do-i-view-all-my-canvas-courses">Past Enrollments</a> while they're still open.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Save each course, with your own submissions and feedback. <a href={href('/how-to-download-a-canvas-course/')}>Every way to download a course</a> compares Canvas's own exports with <a href={href('/')}>Canvas Course Downloader</a>, which saves a whole course in one click.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Recordings on Panopto, Kaltura or Canvas Studio, and library e-books, end on their own schedules. Ask your teacher or library.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Keep the copy somewhere that lasts: your own drive and a backup.</span></li>
+        </ul>
+        <div style="margin-top: 24px"><InstallCta campaign="guide-access" /></div>
+      </div>
+    </div>
+  </Section>
+
+  <Section id="rules" title="rules-title" lit="l">
+    <div class="head">
+      <h2 id="rules-title">What {POLICIES.length} universities say</h2>
       <p class="lead">
-        How long you keep your courses depends on your school: from the day you graduate to years
-        later. Two things decide it, the course's own dates and your login. You keep a course only
-        while both last.
-      </p>
-      <p class="byline">By the maker of Canvas Course Downloader. Policies checked on {reviewed}.</p>
-    </div>
-    <Closer />
-  </section>
-
-  <article class="wrap prose" style="max-width: none">
-    <div style="max-width: 44em">
-      <h2>Two clocks</h2>
-      <p>
-        <strong>The course.</strong> When a term ends, Canvas puts its courses in a read-only state by default:
-        you can still look, but not submit. A teacher or the school can also hide a course from students
-        once it ends, and many schools delete old courses after a few years. Instructure explains how{' '}
-        <a href="https://community.instructure.com/en/kb/articles/662735-how-do-term-dates-course-dates-and-section-dates-work-in-canvas">term, course and section dates</a>{' '}
-        work and how teachers can{' '}
-        <a href="https://community.instructure.com/en/kb/articles/661118-how-do-i-restrict-student-access-to-a-course-before-or-after-the-course-dates">restrict access after a course ends</a>.
-      </p>
-      <p>
-        <strong>Your login.</strong> When you graduate or leave, your school account is closed after a while,
-        and with it your way into Canvas. That clock often starts when your enrolment ends, not on the day
-        of the ceremony.
-      </p>
-
-      <h2>Before you lose access</h2>
-      <ul class="checklist" id="checklist">
-        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Look up your school's rule below, or on its IT help pages. Note the date.</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Find your older courses: they leave the Dashboard but stay under Courses › All Courses › <a href="https://community.instructure.com/en/kb/articles/662809-how-do-i-view-all-my-canvas-courses">Past Enrollments</a> while they're still open.</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Save each course while it's still open, files and pages and your own submissions with feedback. <a href={href('/download/')}>Canvas Course Downloader</a> does a whole course in one click.</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Recordings on Panopto, Kaltura or Canvas Studio, and library e-books, expire on their own schedules. Ask your teacher or library about those.</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Keep the copy somewhere that lasts: your own drive and a backup.</span></li>
-      </ul>
-      <h2>What {POLICIES.length} universities say</h2>
-      <p>
-        Each row quotes the university's own help or IT pages; follow the link for the full text.
-        Rules change, so check your school's page before you rely on a date.
+        Each row quotes the university's own pages; follow the link for the full text. Rules change,
+        so check your school's page before you rely on a date.
       </p>
     </div>
-
+    <div class="table-tools" role="group" aria-label="Show universities by how long the login lasts" data-filter data-md="skip" hidden>
+      <button class="pill" type="button" aria-pressed="true" data-window="">All <span>{POLICIES.length}</span></button>
+      {WINDOWS.map((w) => <button class="pill" type="button" aria-pressed="false" data-window={w.id}>{w.label} <span>{w.schools.length}</span></button>)}
+    </div>
+    <article class="prose" style="max-width: none">
     {
       countries.map((country) => (
-        <>
+        <section data-country>
           <h3>{country}</h3>
           <div class="table-scroll">
             <table class="policy-table">
               <colgroup>
-                <col style="width: 18%" />
-                <col style="width: 15%" />
+                <col style="width: 17%" />
+                <col style="width: 14%" />
                 <col />
                 <col />
-                <col style="width: 15%" />
+                <col style="width: 12%" />
               </colgroup>
               <thead>
                 <tr>
@@ -113,7 +183,7 @@ const site = (u: string) => {
               </thead>
               <tbody>
                 {POLICIES.filter((p) => p.country === country).map((p) => (
-                  <tr>
+                  <tr data-window={windowOf(p.name)}>
                     <th scope="row">
                       {p.name}
                       {p.state && <span class="state">{p.state}</span>}
@@ -133,12 +203,16 @@ const site = (u: string) => {
               </tbody>
             </table>
           </div>
-        </>
+        </section>
       ))
     }
 
-    <div style="max-width: 44em">
-      <h2>On Canvas, no written rule found</h2>
+    </article>
+  </Section>
+
+  <Section title="none-title">
+    <div class="prose">
+      <h2 id="none-title">On Canvas, no written rule found</h2>
       <p>
         These {ON_CANVAS.length} schools use Canvas, but we found no written rule on their own pages. That
         doesn't mean access lasts: ask the IT help desk, and save your courses before you graduate. Each link
@@ -172,11 +246,68 @@ const site = (u: string) => {
         schools above range from closing access on graduation day (RMIT) to keeping it for 21 years
         (Georgetown), so don't assume.
       </p>
-      <h2>Save a course in one click</h2>
-      <p>Canvas Course Downloader saves a whole course, files and pages and your own submissions, before your access ends.</p>
-      <p style="margin-top: 20px">
-        <InstallCta campaign="guide-access" />
-      </p>
     </div>
-  </article>
+  </Section>
+
+  <script>
+    // Phones: each university is a closed row, or the list is a hundred screens long.
+    const list = document.querySelector<HTMLElement>('#rules article')!;
+    list.classList.add('folds');
+    for (const row of list.querySelectorAll<HTMLElement>('tr[data-window]')) {
+      const name = row.querySelector('th')!;
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'row-more';
+      more.setAttribute('aria-expanded', 'false');
+      more.setAttribute('aria-label', `The rules of ${name.firstChild!.textContent!.trim()}`);
+      more.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>';
+      name.append(more);
+      row.addEventListener('click', (e) => {
+        if ((e.target as Element).closest('a') || getSelection()?.toString()) return;
+        more.setAttribute('aria-expanded', String(row.classList.toggle('open')));
+      });
+    }
+
+    // And the longest lists start short.
+    const shorten = (box: HTMLElement, label: string, put: (b: HTMLElement) => void) => {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'show-all';
+      more.textContent = label;
+      more.addEventListener('click', () => {
+        box.classList.add('all');
+        // The button goes, so the focus moves to the first thing it brought.
+        box.querySelector<HTMLElement>('tbody tr:nth-child(9) .row-more, :scope > div:nth-child(5) a')?.focus({ preventScroll: true });
+      });
+      put(more);
+    };
+    for (const country of list.querySelectorAll<HTMLElement>('[data-country]')) {
+      const rows = country.querySelectorAll('tbody tr').length;
+      if (rows > 8) shorten(country, `Show all ${rows}`, (b) => country.append(b));
+    }
+    for (const states of document.querySelectorAll<HTMLElement>('.canvas-schools')) {
+      if (states.children.length <= 4) continue;
+      states.classList.add('long');
+      shorten(states, 'Show every state', (b) => states.after(b));
+    }
+
+    // Show only the universities with one length of access; a country without any goes too.
+    const filter = document.querySelector<HTMLElement>('[data-filter]');
+    if (filter) {
+      filter.hidden = false;
+      const buttons = [...filter.querySelectorAll<HTMLButtonElement>('button')];
+      const rows = [...document.querySelectorAll<HTMLElement>('tr[data-window]')];
+      const countries = [...document.querySelectorAll<HTMLElement>('[data-country]')];
+      for (const b of buttons) {
+        b.addEventListener('click', () => {
+          for (const other of buttons) other.setAttribute('aria-pressed', String(other === b));
+          for (const r of rows) r.hidden = !!b.dataset.window && r.dataset.window !== b.dataset.window;
+          for (const c of countries) {
+            c.hidden = !c.querySelector('tr[data-window]:not([hidden])');
+            c.classList.toggle('all', !!b.dataset.window);
+          }
+        });
+      }
+    }
+  </script>
 </Base>

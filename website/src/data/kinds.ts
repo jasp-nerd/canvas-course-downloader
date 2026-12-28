@@ -48,7 +48,7 @@ export const KINDS: Kind[] = [
       f('00 Course guide.md', undefined, 'deadlines, grading'),
       f('01 Week 1- Academic Writing week 1.md'),
       f('02 Week 2- Academic Writing week 3.md'),
-      f('4 more modules'),
+      f('3 more modules, and the rest of the course'),
       f('M01 Lecture 01 - Academic Writing week 1.pdf'),
       f('M02 Lecture 03 - Academic Writing week 3.pdf'),
       f('22 more slides and PDFs'),

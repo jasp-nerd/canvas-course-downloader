@@ -1,0 +1,21 @@
+---
+// A band of the page on the visible grid: two rails, a line and a "+" at each join, one of them red.
+interface Props {
+  id?: string;
+  /** The heading's id, for the section's name. */
+  title?: string;
+  /** Which "+" is red. */
+  lit?: 'l' | 'r';
+  /** The content touches the rails (cell grids that share their lines). */
+  flush?: boolean;
+  class?: string;
+}
+const { id, title, lit = 'r', flush = false, class: cls } = Astro.props;
+---
+
+<section id={id} aria-labelledby={title} class:list={['sec', `lit-${lit}`, cls]}>
+  <slot name="behind" />
+  <div class="wrap">
+    <div class:list={['rails', { flush }]}><slot /></div>
+  </div>
+</section>

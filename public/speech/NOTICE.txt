@@ -1,0 +1,9 @@
+Speech recognition for transcripts, used as published and not changed:
+Whistle, a speech model, and the Cactus engine that runs it (WebAssembly).
+Copyright Cactus Compute. Apache License 2.0, see LICENSE.txt.
+From https://huggingface.co/Cactus-Compute
+
+SHA-256:
+5c86183d227d5a4a82f7cc80079fff3d85543841c7086a357953218a4a7f0912  cactus.js
+97e7cd983709da956bd9a9baf53ca452d4c82c78a128ca04ec5676310e554b39  cactus.wasm
+b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb  whistle.cact

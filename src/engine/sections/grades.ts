@@ -1,7 +1,7 @@
 // Grades: a student's own grades CSV, or a teacher's gradebook and roster, plus
 // assignment-group weights for both.
 import { formatDate } from '../../export/format';
-import { addDocument, addText, type CourseExport, type Student } from '../context';
+import { addDocument, addText, courseUrl, type CourseExport, type Student } from '../context';
 import { csvRow, escapeHtml, fmtPoints } from '../render';
 import type { Assignment } from './content';
 
@@ -71,10 +71,20 @@ export async function exportGradebook(ctx: CourseExport, assignments: Assignment
 }
 
 interface GradedAssignment {
+  id?: string | number;
   name?: string;
   due_at?: string;
   points_possible?: number;
-  submission?: { score?: number; grade?: string };
+  grading_type?: string;
+  hide_in_gradebook?: boolean;
+  submission?: {
+    score?: number;
+    grade?: string;
+    missing?: boolean;
+    late?: boolean;
+    excused?: boolean;
+    submitted_at?: string;
+  };
   score_statistics?: {
     min?: number;
     lower_quartile?: number;
@@ -86,7 +96,11 @@ interface GradedAssignment {
 }
 
 /** Student: own scores with the class statistics Canvas shows on the grades page. */
-export async function exportOwnGrades(ctx: CourseExport): Promise<void> {
+export async function exportOwnGrades(
+  ctx: CourseExport,
+  /** Canvas's percentage so far; missing when the teacher hides it. */
+  total?: number | null,
+): Promise<void> {
   const assignments = await ctx.canvas.list<GradedAssignment>(
     `/courses/${ctx.courseId}/assignments`,
     {
@@ -105,6 +119,26 @@ export async function exportOwnGrades(ctx: CourseExport): Promise<void> {
     );
   }
   addText(ctx, '', 'Grades.csv', rows.join('\n'));
+  ctx.grades = {
+    ...(total != null ? { total } : {}),
+    // The same rows as Canvas's own Grades page.
+    rows: assignments
+      .filter((a) => a.grading_type !== 'not_graded' && !a.hide_in_gradebook)
+      .map((a) => ({
+        name: a.name ?? '',
+        url: courseUrl(ctx, `assignments/${a.id}`),
+        ...(a.submission?.score != null ? { score: a.submission.score } : {}),
+        ...(a.points_possible != null ? { points: a.points_possible } : {}),
+        ...(a.submission?.grade && a.grading_type !== 'points'
+          ? { grade: a.submission.grade }
+          : {}),
+        state: a.submission?.excused
+          ? 'Excused'
+          : [a.submission?.missing && 'Missing', a.submission?.late && 'Late']
+              .filter(Boolean)
+              .join(', '),
+      })),
+  };
 }
 
 export async function exportGradingWeights(ctx: CourseExport): Promise<void> {

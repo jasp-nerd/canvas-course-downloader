@@ -2,7 +2,11 @@
 // The extension's policy comes from PRIVACY.md in the repo, so the store, GitHub and this page
 // always say the same thing. The section about this website is added here.
 import Base from '../layouts/Base.astro';
-import { Content } from '../../../PRIVACY.md';
+import Section from '../components/Section.astro';
+import Doc from '../components/Doc.astro';
+import { Content, getHeadings } from '../../../PRIVACY.md';
+
+const toc = [...getHeadings().filter((h) => h.depth === 2), { slug: 'website', text: 'This website' }];
 ---
 
 <Base
@@ -11,21 +15,25 @@ import { Content } from '../../../PRIVACY.md';
   ogTitle="Privacy policy"
   current="/privacy/"
 >
-  <section class="wrap narrow page-head">
-    <h1>Privacy policy</h1>
+  <Section class="page-top" title="title">
+    <div class="head">
+    <h1 id="title">Privacy policy</h1>
     <p class="lead">
       What the extension and this website do with your data. In short: nothing about you or your
       courses leaves your browser, apart from the requests to your own Canvas.
     </p>
-  </section>
-  <article class="wrap narrow prose doc">
+    </div>
+  </Section>
+  <Doc toc={toc} markdown>
     <Content />
-    <h2>This website</h2>
+    <h2 id="website">This website</h2>
     <p>
-      This website sets no cookies. It counts visits with Umami, open-source analytics that runs on
+      This website sets no cookies. It counts visits, and presses of the install and "Ask your AI"
+      buttons, with Umami, open-source analytics that runs on
       our own server in Germany: it stores no IP addresses and can't tell who you are, nothing is
       shared with anyone, and it skips browsers that send Do Not Track. The server keeps short
-      technical logs, such as IP addresses, for security.
+      technical logs, such as IP addresses, for security. If you pick a light or dark theme, your
+      browser remembers that choice; it isn't sent anywhere.
     </p>
-  </article>
+  </Doc>
 </Base>

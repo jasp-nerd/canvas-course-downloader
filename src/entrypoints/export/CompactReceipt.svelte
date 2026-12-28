@@ -3,8 +3,9 @@
   import type { CourseState } from '../../app/export-job';
   import { describeFile, listNews } from '../../app/receipt';
   import { listNames } from '../../app/updates';
-  import { reasonText } from '../../export/course-index';
   import { AI_TARGETS } from '../../export/study-pack';
+  import { reasonText } from '../../export/course-index';
+  import Missed from './Missed.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { tryAgain } from './actions';
   import { joined, sizeOf } from './lines';
@@ -88,14 +89,15 @@
               ? "1 file couldn't be downloaded"
               : `${course.failures.length} files couldn't be downloaded`}</summary
           >
-          <ul class="failures">
-            {#each course.failures as failure (failure.path)}
-              <li>
-                <span class="name">{describeFile(failure.path, pack).name}</span>
-                <span class="small">{reasonText(failure.reason)}</span>
-              </li>
-            {/each}
-          </ul>
+          <div class="missed">
+            <Missed
+              items={course.failures.map((f) => ({
+                ...f,
+                name: describeFile(f.path, pack).name,
+                why: reasonText(f.reason),
+              }))}
+            />
+          </div>
         </details>
       {/if}
       {#if course.update && course.skipped}
@@ -213,21 +215,7 @@
     font-weight: 600;
     color: #4d3500;
   }
-  .failures {
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 10px 14px;
-    border-radius: 14px;
-    background: var(--sun-wash);
-    display: grid;
-    gap: 6px;
-    font-size: 14px;
-  }
-  .failures li {
-    display: grid;
-    gap: 2px;
-  }
-  .name {
-    overflow-wrap: anywhere;
+  .missed {
+    margin-top: 8px;
   }
 </style>

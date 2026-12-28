@@ -12,6 +12,8 @@ export type KindId =
   | 'announcements'
   | 'submissions'
   | 'media'
+  | 'transcripts'
+  | 'readings'
   | 'course'
   | 'guide'
   | 'notes'
@@ -36,6 +38,8 @@ const KINDS: [id: KindId, label: string, one?: string][] = [
   ['announcements', 'Announcements', 'announcement'],
   ['submissions', 'Submissions', 'submission'],
   ['media', 'Videos and audio'],
+  ['transcripts', 'Captions and transcripts'],
+  ['readings', 'Reading lists', 'reading list'],
   ['course', 'Overview and course info'],
   ['guide', 'Course guide'],
   ['notes', 'Notes per module'],
@@ -54,6 +58,8 @@ const FOLDERS: Record<string, KindId> = {
   Announcements: 'announcements',
   Submissions: 'submissions',
   Media: 'media',
+  Recordings: 'media',
+  'Reading lists': 'readings',
 };
 
 /** "Notebook 2 of 3/" or "Project 1 of 2/": a study pack split for its tool. */
@@ -67,8 +73,11 @@ export function kindOf(path: string, pack: boolean): KindId {
     if (/^\d{2} .*\.md$/.test(name)) return 'notes';
     return 'packFiles';
   }
-  const top = path.slice(0, path.indexOf('/'));
-  return FOLDERS[top] ?? 'course';
+  // A group's folder holds the same kinds as the course.
+  const inCourse = path.replace(/^Groups\/[^/]+\//, '');
+  const top = inCourse.slice(0, inCourse.indexOf('/'));
+  const kind = FOLDERS[top] ?? 'course';
+  return kind === 'media' && /\.(srt|html|md)$/.test(path) ? 'transcripts' : kind;
 }
 
 /** Planned files per kind, in display order; kinds with no files are left out. */

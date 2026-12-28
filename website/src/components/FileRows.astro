@@ -1,0 +1,43 @@
+---
+// The rows of the file window. A folder opens in place; a file opens the real sample file.
+import FileIcon from './FileIcon.astro';
+import type { Entry } from '../data/files';
+import { href } from '../data/site';
+
+interface Props {
+  entries: Entry[];
+  /** The file to start with, shown as selected. */
+  start?: string;
+  depth?: number;
+}
+const { entries, start, depth = 0 } = Astro.props;
+const KIND: Record<string, string> = { pdf: 'PDF document', html: 'Web page', md: 'Markdown', csv: 'Spreadsheet', ics: 'Calendar', css: 'Style sheet', json: 'Data' };
+---
+
+<ul>
+  {
+    entries.map((e) =>
+      e.children ? (
+        <li>
+          <button class="file" type="button" aria-expanded="false" style={`--d: ${depth}`} data-folder>
+            <svg class="icon twist" aria-hidden="true"><use href="#i-chevron" /></svg>
+            <FileIcon kind="folder" />
+            <span class="fname">{e.name}</span>
+            <span class="fkind">{e.children.length} {e.children.length === 1 ? 'item' : 'items'}</span>
+          </button>
+          <div class="inside" hidden>
+            <Astro.self entries={e.children} depth={depth + 1} />
+          </div>
+        </li>
+      ) : (
+        <li class:list={{ first: e.name === start }}>
+          <a class:list={['file', { selected: e.name === start }]} href={href(e.url!)} target="_blank" rel="nofollow" style={`--d: ${depth}`} data-file={e.kind}>
+            <FileIcon kind={e.kind} />
+            <span class="fname">{e.name}</span>
+            <span class="fkind">{KIND[e.kind] ?? 'File'}</span>
+          </a>
+        </li>
+      ),
+    )
+  }
+</ul>

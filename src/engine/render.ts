@@ -79,11 +79,61 @@ export function renderRubricAssessment(
   return html + '</tbody></table>';
 }
 
+interface QuizAnswer {
+  id?: unknown;
+  weight?: number;
+  html?: string;
+  text?: string;
+  correct?: boolean;
+  /** The other half of a matching question's pair. */
+  right?: string;
+  /** Which blank or dropdown of the question this fills. */
+  blank_id?: string;
+  numerical_answer_type?: string;
+  exact?: Scalar;
+  margin?: Scalar;
+  start?: Scalar;
+  end?: Scalar;
+  approximate?: Scalar;
+  precision?: Scalar;
+  comments?: string;
+  comments_html?: string;
+}
+
 export interface QuizQuestion {
+  question_type?: string;
   question_text?: string;
   points_possible?: number;
-  answers?: { id?: unknown; weight?: number; html?: string; text?: string; correct?: boolean }[];
+  answers?: QuizAnswer[];
+  /** Wrong options of a matching question, one per line. */
+  matching_answer_incorrect_matches?: string | null;
+  correct_comments?: string;
+  correct_comments_html?: string;
+  incorrect_comments?: string;
+  incorrect_comments_html?: string;
+  neutral_comments?: string;
+  neutral_comments_html?: string;
 }
+
+function keyAnswerText(ans: QuizAnswer): string {
+  if (ans.numerical_answer_type === 'range_answer')
+    return `between ${fmtPoints(ans.start)} and ${fmtPoints(ans.end)}`;
+  if (ans.numerical_answer_type === 'precision_answer')
+    return `${fmtPoints(ans.approximate)} (${fmtPoints(ans.precision)} digits)`;
+  if (ans.numerical_answer_type)
+    return `${fmtPoints(ans.exact)}${Number(ans.margin) ? ` ± ${fmtPoints(ans.margin)}` : ''}`;
+  const text = ans.html ? cleanCanvasHtml(ans.html) : escapeHtml(ans.text ?? '');
+  return ans.right ? `${text} → ${escapeHtml(ans.right)}` : text;
+}
+
+const feedback = (label: string, html: string | undefined, text: string | undefined) => {
+  const said = html ? cleanCanvasHtml(html) : escapeHtml(text ?? '');
+  if (!said) return '';
+  // The label goes on the first line of what was said, not above it.
+  return /^<p[ >]/.test(said)
+    ? said.replace(/^<p[^>]*>/, (p) => `${p}<em>${label}</em> `)
+    : `<div><em>${label}</em> ${said}</div>`;
+};
 
 /** Teacher view: the question bank with correct answers marked. */
 export function renderQuizQuestions(questions: QuizQuestion[]): string {
@@ -91,16 +141,24 @@ export function renderQuizQuestions(questions: QuizQuestion[]): string {
   let html = '<h3>Questions &amp; answer key</h3>';
   questions.forEach((q, i) => {
     html += `<div class="quiz-question"><p><strong>Q${i + 1}.</strong> (${fmtPoints(q.points_possible)} pts) ${cleanCanvasHtml(q.question_text ?? '')}</p>`;
-    const answers = q.answers ?? [];
+    // Per blank or dropdown, in the question's own order: Canvas mixes them.
+    const blanks = [...new Set((q.answers ?? []).map((ans) => ans.blank_id))];
+    const answers = blanks.flatMap((b) => (q.answers ?? []).filter((ans) => ans.blank_id === b));
     if (answers.length) {
       html += '<ul>';
       for (const ans of answers) {
-        const correct = Number(ans.weight) > 0;
-        const text = ans.html ? cleanCanvasHtml(ans.html) : escapeHtml(ans.text ?? '');
-        html += `<li>${correct ? '<strong>✓ </strong>' : ''}${text}${correct ? ' <em>(correct)</em>' : ''}</li>`;
+        // Pairs and numbers are all answers; Canvas gives some of them no weight.
+        const correct = Number(ans.weight) > 0 || !!ans.right || !!ans.numerical_answer_type;
+        const blank = ans.blank_id ? `[${escapeHtml(ans.blank_id)}] ` : '';
+        html += `<li>${correct ? '<strong>✓ </strong>' : ''}${blank}${keyAnswerText(ans)}${correct ? ' <em>(correct)</em>' : ''}${feedback(ans.right ? 'When wrong:' : 'Feedback:', ans.comments_html, ans.comments)}</li>`;
       }
       html += '</ul>';
     }
+    const wrong = (q.matching_answer_incorrect_matches ?? '').split('\n').filter((w) => w.trim());
+    if (wrong.length) html += `<p>Other options: ${wrong.map(escapeHtml).join(', ')}</p>`;
+    html += feedback('When correct:', q.correct_comments_html, q.correct_comments);
+    html += feedback('When wrong:', q.incorrect_comments_html, q.incorrect_comments);
+    html += feedback('Always shown:', q.neutral_comments_html, q.neutral_comments);
     html += '</div>';
   });
   return html;
@@ -126,73 +184,6 @@ export function renderOwnQuizAnswers(questions: QuizQuestion[]): string {
         html += `<li>${text}${mark}</li>`;
       }
       html += '</ul>';
-    }
-    html += '</div>';
-  });
-  return html;
-}
-
-/**
- * The quiz review page, scraped. Canvas refuses the quiz-submission API for
- * concluded courses, but the review page still opens for the student.
- */
-export function renderQuizReviewPage(pageHtml: string): string | null {
-  const doc = new DOMParser().parseFromString(pageHtml, 'text/html');
-  const questionsEl = doc.querySelector('#questions');
-  if (!questionsEl || questionsEl.querySelectorAll('.question').length === 0) return null;
-  let html = '';
-  for (const sel of ['.quiz-submission-data', '.submission_details', '.quiz_score']) {
-    const text = doc.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim();
-    if (text) {
-      html += `<p>${escapeHtml(text)}</p>`;
-      break;
-    }
-  }
-  questionsEl.querySelectorAll('.question').forEach((q, i) => {
-    const qTextEl = q.querySelector('.question_text');
-    const ptsEl = q.querySelector('.user_points, .points_awarded');
-    const pts = ptsEl ? ` · ${escapeHtml(ptsEl.textContent?.trim())}` : '';
-    const qText = qTextEl ? cleanCanvasHtml(qTextEl.innerHTML) : '';
-    html += `<div class="quiz-question"><p><strong>Q${i + 1}${pts}.</strong> ${qText}</p>`;
-    const answers = [...q.querySelectorAll('.answer')];
-    if (answers.length) {
-      // Without any .correct_answer on the page the instructor hid correctness,
-      // so a selected answer must not be shown as wrong.
-      const showsCorrectness = answers.some((a) => a.classList.contains('correct_answer'));
-      html += '<ul>';
-      for (const ans of answers) {
-        const selected = ans.classList.contains('selected_answer');
-        const correct = ans.classList.contains('correct_answer');
-        const htmlEl = ans.querySelector('.answer_html');
-        const textEl = ans.querySelector('.answer_text');
-        const source = htmlEl?.innerHTML.trim() ? htmlEl.innerHTML : (textEl?.innerHTML ?? null);
-        const text = source
-          ? cleanCanvasHtml(source)
-              .replace(/<\/?p[^>]*>/gi, ' ')
-              .trim()
-          : escapeHtml(ans.textContent?.trim());
-        let prefix = '';
-        let style = '';
-        if (selected && correct) {
-          prefix = '✓ ';
-          style = ' style="color:#16a34a;font-weight:600"';
-        } else if (selected && showsCorrectness) {
-          prefix = '✗ ';
-          style = ' style="color:#dc2626;font-weight:600"';
-        } else if (selected) {
-          prefix = '• ';
-          style = ' style="font-weight:600"';
-        } else if (correct) {
-          prefix = '◇ ';
-          style = ' style="color:#16a34a"';
-        }
-        html += `<li${style}>${prefix}${text}</li>`;
-      }
-      html += '</ul>';
-    } else {
-      const response = q.querySelector('.quiz_response_text, .user_content');
-      if (response)
-        html += `<p><strong>Your answer:</strong> ${cleanCanvasHtml(response.innerHTML)}</p>`;
     }
     html += '</div>';
   });
