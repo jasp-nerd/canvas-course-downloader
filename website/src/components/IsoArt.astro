@@ -1,0 +1,44 @@
+---
+// The picture on the dark band: course pages stacking up, in halftone dots, with the logo's arrow
+// on the top one. Drawn here at build time, so there's no image to load.
+const N = 17;
+const S = 13;
+const LAYERS = 5;
+const GAP = 34;
+interface Dot { x: number; y: number; r: number; hot: boolean }
+const iso = (u: number, v: number, layer: number) => ({ x: 330 + (u - v) * S * 0.92, y: 190 + (u + v) * S * 0.46 - layer * GAP });
+// The arrow, on an N x N sheet: a shaft and a head, pointing at the near corner.
+const arrow = (u: number, v: number) => {
+  const a = (u + v) / 2 - (N - 1) / 2;
+  const b = (u - v) / 2;
+  return (a > -5 && a < 1 && Math.abs(b) <= 1) || (a >= 1 && a <= 5 && Math.abs(b) <= 5 - a);
+};
+const layers = Array.from({ length: LAYERS }, (_, l) => {
+  const dots: Dot[] = [];
+  for (let u = 0; u < N; u++)
+    for (let v = 0; v < N; v++) {
+      const top = l === LAYERS - 1;
+      const hot = top && arrow(u, v);
+      const light = 0.35 + 0.65 * ((u + (N - v)) / (2 * N));
+      const r = hot ? 4.6 : top ? 1.3 + 1.1 * light : 1 + 2.4 * light * (0.4 + (0.6 * l) / LAYERS);
+      dots.push({ ...iso(u, v, l), r, hot });
+    }
+  const m = 0.9;
+  const c = [iso(-m, -m, l), iso(N - 1 + m, -m, l), iso(N - 1 + m, N - 1 + m, l), iso(-m, N - 1 + m, l)];
+  return { l, dots, edge: c.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') };
+});
+const path = (dots: Dot[]) =>
+  dots.map(({ x, y, r }) => `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r.toFixed(1)} ${(r * 0.62).toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${(r * 0.62).toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0`).join('');
+---
+
+<svg class="art" viewBox="60 20 540 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  {
+    layers.map(({ l, dots, edge }) => (
+      <g class="sheet" style={`--l: ${l}`}>
+        <polygon points={edge} fill="#0f1620" stroke="#2b3848" stroke-width="1" />
+        <path d={path(dots.filter((d) => !d.hot))} fill={l === LAYERS - 1 ? '#4d5b6d' : '#d82828'} fill-opacity={l === LAYERS - 1 ? 1 : 0.35 + 0.16 * l} />
+        <path d={path(dots.filter((d) => d.hot))} fill="#ff4a42" />
+      </g>
+    ))
+  }
+</svg>

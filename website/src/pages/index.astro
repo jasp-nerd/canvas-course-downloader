@@ -3,16 +3,25 @@ import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import Tree from '../components/Tree.astro';
 import Closer from '../components/Closer.astro';
+import Section from '../components/Section.astro';
+import AskAi from '../components/AskAi.astro';
+import AgentOnly from '../components/AgentOnly.astro';
+import FileWindow from '../components/FileWindow.astro';
+import QuickLook from '../components/QuickLook.astro';
+import Reviews from '../components/Reviews.astro';
+import AiPanel from '../components/AiPanel.astro';
+import WindowBars from '../components/WindowBars.astro';
+import IsoArt from '../components/IsoArt.astro';
 import InstallCta from '../components/InstallCta.astro';
-import ReceiptMock from '../components/ReceiptMock.astro';
-import TeacherMock from '../components/TeacherMock.astro';
+import OtherBrowsers from '../components/OtherBrowsers.astro';
+import { FAQ } from '../data/faq';
 import { KINDS } from '../data/kinds';
 import { POLICIES } from '../data/policies';
+import { STATED } from '../data/windows';
+import { TOOLS } from '../data/tools';
 import { href, LINKS, STATS, STORE, tracked } from '../data/site';
 import coursePage from '../assets/shots/course-page.webp';
-import picker from '../assets/shots/picker.webp';
-import wave from '../../../public/pip/wave.webp';
-import { version } from '../../../package.json';
+import { version } from '../data/release';
 
 const site = Astro.site!;
 
@@ -58,6 +67,39 @@ const jsonLd = {
     },
   ],
 };
+
+// What a course is made of, on the hero's grid: cells from the middle, rows from the top.
+const bits = [
+  { x: -600, y: 150, logo: 'word' },
+  { x: 600, y: 150, logo: 'excel' },
+  { x: -500, y: 350, logo: 'powerpoint' },
+  { x: 500, y: 350, icon: 'check', on: true },
+  { x: -600, y: 550, icon: 'video' },
+  { x: 600, y: 550, logo: 'google-calendar' },
+];
+const tabs = {
+  copy: {
+    icon: 'folder',
+    short: ['Copy', 'The whole course, as pages that open without internet.'],
+    text: 'The course as it is in Canvas, as pages that open in any browser without internet. Start with the Open me page.',
+    window: { dir: 'academic-writing', name: 'Academic Writing', start: 'Open me - Academic Writing.html' },
+    link: ['How it compares', '/how-to-download-a-canvas-course/'],
+  },
+  study: {
+    icon: 'spark',
+    short: ['AI pack', 'A course guide and one file per module, sized for your AI.'],
+    text: 'A course guide with every deadline, one file per module, and the slides and PDFs. Sized for NotebookLM, ChatGPT or Claude.',
+    window: { dir: 'study-pack', name: 'Academic Writing - AI study pack', start: '00 Course guide.md' },
+    link: ['How to study with it', '/study-with-ai/'],
+  },
+  teacher: {
+    icon: 'teach',
+    short: ['Teacher', 'The course you teach, with the quiz questions.'],
+    text: "The course you teach, with the quiz questions. Add students' submissions and grades when you need them.",
+    window: { dir: 'teaching-practicum', name: 'Teaching Practicum', start: 'Open me - Teaching Practicum.html' },
+    link: ['For teachers', '/for-teachers/'],
+  },
+} as const;
 ---
 
 <Base
@@ -66,30 +108,36 @@ const jsonLd = {
   ogTitle="Download your Canvas courses"
   jsonLd={jsonLd}
 >
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap hero-grid">
-      <div class="hero-text">
-        <h1 id="hero-title">Download your Canvas courses</h1>
-        <p class="lead">
-          A free browser extension that saves a whole course to your computer in one click: every
-          file, page, assignment and grade, before your access ends.
-        </p>
-        <div class="cta-row">
-          <InstallCta campaign="hero" large />
-          <span class="cta-note only-phone">It runs on a laptop or desktop.</span>
-          <span class="cta-note only-desktop">Also on Edge, Firefox and Brave</span>
-        </div>
-        <p class="trust">
-          <span class="stars" aria-hidden="true"
-            >{[1, 2, 3, 4, 5].map(() => <svg class="icon"><use href="#i-star"></use></svg>)}</span
-          >
-          <a href={tracked(`${STORE.chrome}/reviews`, 'hero-rating')}><strong>{STATS.rating}</strong> from {STATS.ratings} ratings on the Chrome Web Store</a>
-          <span>used by {STATS.users} students and teachers</span>
-        </p>
+  <Section class="home-hero" title="hero-title">
+    <div class="bits" aria-hidden="true">
+      {
+        bits.map((b) => (
+          <span class:list={['bit', { on: b.on }]} style={`left: calc(50% + ${b.x - 27}px); top: ${b.y - 27}px`}>
+            {b.logo ? <img src={href(`/logos/${b.logo}.svg`)} alt="" width="26" height="26" /> : <svg class="icon"><use href={`#i-${b.icon}`} /></svg>}
+          </span>
+        ))
+      }
+    </div>
+    <div class="head center">
+      <h1 id="hero-title">Download your Canvas courses. Keep them <span class="mark">for good.</span></h1>
+      <p class="lead">
+        A free browser extension that saves a whole course to your computer in one click<span class="wide">: every
+        file, page, assignment and grade, before your access ends</span>.
+      </p>
+      <div class="cta-row">
+        <InstallCta campaign="hero" large />
+        <AskAi large />
       </div>
+      <p class="trust">
+        <span class="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(() => <svg class="icon"><use href="#i-star"></use></svg>)}</span>
+        <a href={tracked(`${STORE.chrome}/reviews`, 'hero-rating')}><strong>{STATS.rating}</strong> from {STATS.ratings} Chrome ratings</a>
+        <span>used by <strong>{STATS.users}</strong> people</span>
+      </p>
+      <OtherBrowsers campaign="hero" />
+    </div>
 
-      <div class="stage-col">
-      <div class="stage carded" data-stage data-ui>
+    <div class="stage-wrap" data-md="skip">
+      <div class="stage carded" data-stage>
         <div class="window">
           <div class="window-bar" aria-hidden="true"><i></i><span>canvas.yourschool.edu/courses/104</span></div>
           <div
@@ -98,11 +146,9 @@ const jsonLd = {
             role="img"
             aria-label="A Canvas course page with the extension's Download course button next to the course name"
           >
-            <button class="target" type="button" aria-label="Download course (play the demo)"></button>
+            <span class="target"></span>
           </div>
-          <svg class="cursor" viewBox="0 0 28 28" aria-hidden="true"
-            ><path d="M5 3l17 9.5-7.6 1.7L10.8 21z" fill="#14202f" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"></path></svg
-          >
+          <svg class="cursor" aria-hidden="true"><use href="#i-cursor"></use></svg>
           <div class="export-card shown done" aria-hidden="true">
             <div class="export-top">
               <Logo class="ring" ring="hero" />
@@ -114,253 +160,221 @@ const jsonLd = {
             </div>
             <div class="bar"><i data-bar style="width: 100%"></i></div>
             <ul class="saved-list" data-recent>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Files, pages and assignments</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Quizzes, discussions and announcements</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Your grades and every deadline</li>
+              {
+                ['Files, pages and assignments', 'Quizzes, discussions and announcements', 'Your grades and every deadline'].map((t) => (
+                  <li><svg class="icon"><use href="#i-check" /></svg>{t}</li>
+                ))
+              }
             </ul>
           </div>
         </div>
-      </div>
         <button class="replay" type="button" data-replay hidden>
-          <svg class="icon" aria-hidden="true"><use href="#i-replay"></use></svg>Play the demo again
+          <svg class="icon" aria-hidden="true"><use href="#i-replay"></use></svg>Replay
         </button>
       </div>
     </div>
-  </section>
+  </Section>
 
-  <section class="section after-hero" id="deadlines" aria-labelledby="deadlines-title">
-    <div class="wrap deadline-grid">
-      <div class="text-col rise">
-        <h2 id="deadlines-title">Courses don't stay open</h2>
-        <p class="lead">
-          When a term ends, a course turns read-only or disappears. When you graduate, your login
-          goes too, sometimes on the same day.
-        </p>
-        <a class="link-plain" href={href('/canvas-access-after-graduation/')}
-          >What {POLICIES.length} universities do<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a
-        >
-      </div>
-      <div class="rise"><Closer /></div>
+  <Section id="everything" title="everything-title" lit="l">
+    <div class="head">
+      <h2 id="everything-title">Everything in the course, three ways</h2>
     </div>
-  </section>
-
-  <section class="section tight-top" id="how" aria-labelledby="how-title">
-    <div class="wrap split">
-      <div class="text-col rise">
-        <h2 id="how-title">One click, or all at once</h2>
-        <p class="lead">
-          A Download course button appears on every course page, in your school's own colour. On your
-          dashboard, pick as many courses as you like, current or past.
-        </p>
-        <ul class="facts">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Uses the Canvas you're already logged in to. No API token, no account.</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Keeps going in its own tab, so you can close Canvas.</span></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Works with any Canvas, also on your school's own web address.</span></li>
-        </ul>
-      </div>
-      <figure class="shot popup rise">
-        <img
-          src={picker.src}
-          width={picker.width}
-          height={picker.height}
-          loading="lazy"
-          decoding="async"
-          alt="The course picker on the Canvas dashboard: courses grouped by term, three ticked, and a Download 3 courses button"
-        />
-      </figure>
-    </div>
-  </section>
-
-  <section class="section everything" id="everything" aria-labelledby="everything-title" data-everything>
-    <div class="wrap ev-grid">
-      <div class="ev-text">
-        <h2 id="everything-title">Everything in the course</h2>
-        <p class="lead">
-          Files, pages, assignments, quizzes, discussions, announcements, your own submissions and
-          grades. Links between them keep working offline. Pick how you want it:
-        </p>
-        <fieldset class="kinds">
-          <legend class="sr-only">Kind of download</legend>
-          {
-            KINDS.map((k, i) => (
-              <label class="kind">
-                <input type="radio" name="kind" value={k.id} checked={i === 0} />
-                <span>{k.label}</span>
-              </label>
-            ))
-          }
-        </fieldset>
-        {KINDS.map((k, i) => <p class="kind-desc" data-kind={k.id} hidden={i !== 0}>{k.text}</p>)}
-        <div class="ev-ring" aria-hidden="true">
-          <Logo class="ring" ring="everything" />
-          <p class="ev-status"><span data-ev-pct>Saved</span><small>Sample course, invented content</small></p>
-        </div>
-      </div>
-      <div class="tree-panel" data-ui>
-        <div class="tree-bar" aria-hidden="true">
-          <Logo class="ring" ring="everything" />
-          <span data-ev-pct>Saved</span>
-        </div>
+    <div class="tabs-grid" data-tabs data-auto>
+      <div class="vtabs" role="tablist" aria-label="Kind of download" aria-orientation="vertical">
         {
           KINDS.map((k, i) => (
-            <div class="tree" data-tree data-kind={k.id} hidden={i !== 0}>
-              <p class="tree-title">
-                <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
-                {k.zip}
-              </p>
-              <Tree nodes={k.tree} />
-              {k.foot && <p class="tree-foot">{k.foot}</p>}
+            <button class="vtab" type="button" role="tab" id={`tab-${k.id}`} aria-controls={`panel-${k.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href={`#i-${tabs[k.id].icon}`} /></svg></span>
+              <b><span class="wide">{k.label}</span><span class="narrow" data-md="skip">{tabs[k.id].short[0]}</span></b>
+              <small>{tabs[k.id].text}</small>
+            </button>
+          ))
+        }
+      </div>
+      <div class="tab-stack">
+        {
+          KINDS.map((k, i) => (
+            <div class:list={{ shown: i === 0 }} role="tabpanel" id={`panel-${k.id}`} aria-labelledby={`tab-${k.id}`}>
+              <p class="narrow tab-line" data-md="skip">{tabs[k.id].short[1]}</p>
+              <FileWindow {...tabs[k.id].window}>
+                <a class="link-plain" href={href(tabs[k.id].link[1])}>
+                  {tabs[k.id].link[0]}
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                </a>
+              </FileWindow>
             </div>
           ))
         }
       </div>
     </div>
-  </section>
+    <AgentOnly>
+      {
+        KINDS.map((k) => (
+          <>
+            <h3>{k.label}</h3>
+            <p>{k.text} For example, {k.zip}:</p>
+            <Tree nodes={k.tree} />
+          </>
+        ))
+      }
+      <p>Every copy also has a page called Open me, the course by module, and a list of anything that couldn't be saved with the reason.</p>
+    </AgentOnly>
+    <QuickLook />
+  </Section>
 
-  <section class="section" id="receipt" aria-labelledby="receipt-title">
-    <div class="wrap split flip">
-      <div class="rise"><ReceiptMock /></div>
-      <div class="text-col receipt-text rise">
-        <h2 id="receipt-title">Nothing goes missing quietly</h2>
-        <p class="lead">
-          Every download ends with a receipt: what's inside, and if a file couldn't be saved, which
-          one and why. In this example, one lecture was gone from Canvas.
-        </p>
-        <p class="muted">
-          Each copy also has an overview page that opens without internet, with the course laid out
-          by module, and a calendar file with every deadline.
-        </p>
-        <a class="link-plain" href={href('/sample/academic-writing/Open%20me%20-%20Academic%20Writing.html')}
-          >Open a sample copy<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a
-        >
+  <Section id="opens-in" title="opens-title" lit="r">
+    <div class="logos-grid" data-swap>
+      <div class="head">
+        <h2 id="opens-title">Open it in <br /><span class="swap" data-swap-name>{TOOLS[0]!.name}</span></h2>
+        <p class="lead swap-text" data-swap-text>{TOOLS[0]!.text}</p>
       </div>
+      <ul class="logo-cells" data-md="skip">
+        {
+          TOOLS.map((t, i) => (
+            <li>
+              <button type="button" data-tool={t.name} data-text={t.text} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={t.name}>
+                <img class:list={{ 'logo-ink': t.ink }} src={href(`/logos/${t.logo}.svg`)} alt="" width="34" height="34" />
+              </button>
+            </li>
+          ))
+        }
+      </ul>
     </div>
-  </section>
+    <AgentOnly>
+      <ul>{TOOLS.map((t) => <li><strong>{t.name}:</strong> {t.text}</li>)}</ul>
+    </AgentOnly>
+  </Section>
 
-  <section class="section field-sun" id="teachers" aria-labelledby="teachers-title">
-    <div class="wrap split">
-      <div class="text-col rise">
-        <h2 id="teachers-title">For teachers, too</h2>
-        <p class="lead">
-          Archive the courses you teach before a term closes or your school changes systems: pages,
-          files, assignments, quizzes with their questions, and every deadline. Add students'
-          submissions and grades when you need them.
-        </p>
-        <p>Optionally, Canvas's own course package (.imscc) is saved next to it, to import the course again later.</p>
-        <a class="link-plain" href={href('/for-teachers/')}
-          >What a teacher's copy holds<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a
-        >
-      </div>
-      <div class="rise"><TeacherMock /></div>
-    </div>
-  </section>
-
-  <section class="section privacy" id="privacy" aria-labelledby="privacy-title">
-    <div class="wrap privacy-grid">
-      <div class="text-col rise">
-        <h2 id="privacy-title">Your courses stay with you</h2>
-        <p class="lead">
-          There's no account and no tracking, and nothing about you or your courses is sent to us. The
-          extension talks to your Canvas, with the login you already have, and once a day to GitHub
-          for this project's star count.
-        </p>
-        <p class="muted">
-          It only reads: it never submits, posts or changes anything in your courses. Every line of
-          it is open source under the MIT license.
-        </p>
-        <div class="cta-row">
-          <a class="btn on-navy" href={LINKS.github}><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>Read the code</a>
-          <a class="link-plain" style="color:#fff" href={href('/privacy/')}>Privacy policy</a>
-        </div>
-      </div>
-      <div class="asks rise">
-        <h3>What Chrome asks when you install it</h3>
-        <p>Chrome shows these lines. Here's why each one is there.</p>
-        <dl>
-          <div>
-            <dt>Read and change all your data on all websites</dt>
-            <dd>Schools run Canvas on their own addresses, so the extension looks at a page to see whether it's Canvas. Everywhere else it stops at once and reads nothing.</dd>
-          </div>
-          <div>
-            <dt>Manage your downloads</dt>
-            <dd>To save the course files and the ZIP into your Downloads folder.</dd>
-          </div>
-          <div>
-            <dt>Block content on any page</dt>
-            <dd>Lets it fetch your course files from Canvas's file server. It blocks nothing.</dd>
-          </div>
-          <div>
-            <dt>Display notifications</dt>
-            <dd>To tell you when an automatic download of new files has finished.</dd>
-          </div>
-        </dl>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="people" aria-labelledby="people-title">
-    <div class="wrap people-grid">
-      <div class="text-col">
-        <h2 id="people-title" class="rise">In their words</h2>
-        <div class="quotes rise">
-          <blockquote>
-            <p>“This has saved me countless hours and I just barely started using it!”</p>
-            <footer>Matthew C., Chrome Web Store review</footer>
-          </blockquote>
-          <blockquote>
-            <p>“Helped me download all of the resources I wanted to re-read and save from previous semesters!”</p>
-            <footer>Marie G., Chrome Web Store review</footer>
-          </blockquote>
-        </div>
-      </div>
-      <div class="maker rise">
-        <div class="maker-top">
-          <img src={wave.src} width={wave.width} height={wave.height} loading="lazy" alt="Pip, the extension's squirrel, waving" />
-          <div>
-            <h3>Made by a student</h3>
-            <p class="small muted">Jasper, Amsterdam</p>
+  <Section id="how" title="how-title" lit="l" flush>
+    <div class="head center"><h2 id="how-title">One click, then it's yours</h2></div>
+    <div class="cells swipe">
+      <article class="cell">
+        <div class="cell-art" aria-hidden="true">
+          <div class="frag drift picks">
+            <p><b>Download courses</b></p>
+            <p class="on"><svg class="icon"><use href="#i-check"></use></svg>Academic Writing</p>
+            <p class="on"><svg class="icon"><use href="#i-check"></use></svg>Statistics 1</p>
+            <p><i></i>Biology 101</p>
+            <span>Download 2 courses</span>
           </div>
         </div>
-        <p>
-          I built it in March 2026, when I wanted to keep my own courses after a term ended. 30
-          releases later it's still free, without ads, and it stays that way.
-        </p>
-        <div class="row">
-          <a class="btn btn-light" href={LINKS.github}><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>GitHub</a>
-          <a class="btn btn-light" href={href('/about/')}>About the project</a>
+        <div class="cell-text">
+          <h3>Press one button</h3>
+          <p>On a course, or on your dashboard for many at once, past terms too. No API token, no account.</p>
         </div>
+      </article>
+      <article class="cell">
+        <div class="cell-art" aria-hidden="true">
+          <div class="frag drift slip">
+            <p><b>Academic Writing is saved</b></p>
+            <p><svg class="icon ok"><use href="#i-check"></use></svg>Assignments<b>5</b></p>
+            <p><svg class="icon ok"><use href="#i-check"></use></svg>Pages<b>4</b></p>
+            <p class="warn"><svg class="icon"><use href="#i-alert"></use></svg>Files<b>23 of 24</b></p>
+            <small>Lecture 02 is gone from Canvas (404)</small>
+          </div>
+        </div>
+        <div class="cell-text">
+          <h3>Get a receipt</h3>
+          <p>It says what's inside. If a file couldn't be saved, you see which one and why.</p>
+        </div>
+      </article>
+      <article class="cell">
+        <div class="cell-art" aria-hidden="true">
+          <div class="frag drift fresh">
+            <p><svg class="icon"><use href="#i-file"></use></svg>Lecture 05.pdf<em>New</em></p>
+            <p><svg class="icon"><use href="#i-file"></use></svg>Week 5 reading.pdf<em>New</em></p>
+            <p class="old"><svg class="icon"><use href="#i-file"></use></svg>Lecture 04.pdf<span>Saved</span></p>
+            <p class="old"><svg class="icon"><use href="#i-file"></use></svg>Lecture 03.pdf<span>Saved</span></p>
+          </div>
+        </div>
+        <div class="cell-text">
+          <h3>Later, only what's new</h3>
+          <p>Files you already have are skipped, and your dashboard shows which courses have new ones.</p>
+        </div>
+      </article>
+    </div>
+  </Section>
+
+  <Section id="study" title="study-title" class="flood">
+    <div class="flood-grid">
+      <div class="head">
+        <h2 id="study-title">Ask your AI. It read the whole course.</h2>
+        <p class="lead">The study pack is a course guide, one file per module, and the slides and PDFs. <span class="wide">Never other students' work or grades.</span></p>
+        <a class="link-plain" href={href('/study-with-ai/')}>Study with AI<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
+      <AiPanel phone="chat" />
+    </div>
+  </Section>
+
+  <Section id="deadlines" title="deadlines-title" lit="l">
+    <div class="ends-grid">
+      <div class="head">
+        <h2 id="deadlines-title">3 in 4 universities close your login within a year</h2>
+        <p class="lead"><span class="wide">After that, your courses go too. </span>Counted over the {STATED} we checked that say how long it lasts.</p>
+        <WindowBars />
+        <a class="link-plain" href={href('/canvas-access-after-graduation/')}>What {POLICIES.length} universities say<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
+      <Closer />
+    </div>
+  </Section>
+
+  <Section id="people" title="people-title" lit="r" flush>
+    <div class="head center">
+      <h2 id="people-title">What people say about it</h2>
+      <p class="trust">
+        <span class="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(() => <svg class="icon"><use href="#i-star"></use></svg>)}</span>
+        <span><strong>{STATS.rating}</strong> from {STATS.ratings} ratings.</span>
+        <a class="under" href={tracked(`${STORE.chrome}/reviews`, 'reviews')}>Read them all in the Chrome Web Store</a>
+      </p>
+    </div>
+    <Reviews />
+  </Section>
+
+  <Section id="privacy" title="privacy-title" lit="l" flush>
+    <div class="head center"><h2 id="privacy-title">It stays on your computer</h2></div>
+    <div class="bento">
+      <div class="n">
+        <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+        <h3>Nothing is sent to us</h3>
+        <p>It talks to your Canvas, and once a day to GitHub for the project's star count.</p>
+      </div>
+      <div class="n">
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+        <h3>It only reads</h3>
+        <p>It never submits, posts or changes anything in your courses.</p>
+      </div>
+      <div class="n">
+        <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>
+        <h3>Every line is public</h3>
+        <p>Open source under the MIT license, by a student in Amsterdam. <a href={LINKS.github}>Read the code</a></p>
       </div>
     </div>
-  </section>
+  </Section>
 
-  <section class="section" id="faq" aria-labelledby="faq-title" style="background: var(--mist)">
-    <div class="wrap">
-      <h2 id="faq-title" class="rise">Questions people ask</h2>
-      <div class="faq">
-        <div><h3>Is it free?</h3><p>Yes. No ads, no account, no paid version. It's open source under the MIT license.</p></div>
-        <div>
-          <h3>Can my teacher see that I downloaded it?</h3>
-          <p>Possibly. Canvas keeps an access report that teachers can open for each student, with the pages and files viewed and when. The extension opens everything with your own login, so a download can show up there as many items viewed at once.</p>
-          <p>The extension itself tells no one. <a href="https://kb.wisc.edu/103854">How access reports work</a></p>
-        </div>
-        <div><h3>Is it allowed?</h3><p>It saves only what you can already open in Canvas with your own login. The copy is for you; your school's rules on sharing course material still apply.</p></div>
-        <div><h3>Can it change anything in Canvas?</h3><p>No. It only reads, at a pace Canvas allows, and slows down when Canvas asks it to. It never submits, posts or deletes anything. The one exception is for teachers who turn it on: Canvas then builds its course package, which adds an export file.</p></div>
-        <div><h3>Does it save videos?</h3><p>Videos uploaded to Canvas, yes. Recordings on Panopto, Kaltura or Canvas Studio aren't included, and the receipt lists them so you know.</p></div>
-        <div><h3>Which browsers?</h3><p>Chrome, Brave and other Chromium browsers from the Chrome Web Store, Edge from Edge Add-ons, and Firefox 140 or later from Firefox Add-ons, on a laptop or desktop. Phones and Safari aren't supported.</p></div>
-        <div><h3>Does it work with my school?</h3><p>Yes, with any Canvas, also when your school runs it on its own web address.</p></div>
-        <div><h3>How do I remove it?</h3><p>Right-click its icon in the toolbar and choose Remove (Remove from Chrome, or Remove Extension in Firefox). The courses you saved stay on your computer.</p></div>
+  <Section id="faq" title="faq-title" lit="r">
+    <div class="faq-grid">
+      <div class="head"><h2 id="faq-title">Questions</h2></div>
+      <div>
+        {
+          FAQ.map(([q, ...a]) => (
+            <details class="qa" name="faq">
+              <summary>{q}</summary>
+              <div>{a.map((p) => <p set:html={p} />)}</div>
+            </details>
+          ))
+        }
       </div>
     </div>
-  </section>
+  </Section>
 
-  <section aria-labelledby="closing-title">
-    <div class="wrap closing">
-      <h2 id="closing-title">Save your courses before they close</h2>
+  <Section title="closing-title" class="night">
+    <div class="head">
+      <h2 id="closing-title">Save them before they close</h2>
+      <p class="lead">It takes a click per course, and the copy is yours.</p>
       <InstallCta campaign="closing" large />
-      <p class="cta-note only-desktop">Also on Edge, Firefox and Brave</p>
-      <p class="cta-note only-phone">It runs on a laptop or desktop.</p>
     </div>
-  </section>
+    <IsoArt />
+  </Section>
 
   <script>
     import '../scripts/landing';

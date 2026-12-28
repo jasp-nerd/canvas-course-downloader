@@ -1,0 +1,56 @@
+---
+// Pick a tool, see its three steps, next to an example answer. The course in it is the sample
+// course (invented); dates and weights match the copy under /sample/.
+import { AI_TOOLS } from '../data/tools';
+import { href } from '../data/site';
+
+interface Props {
+  /** The half a phone shows; there's no room for both. */
+  phone?: 'steps' | 'chat';
+}
+const { phone = 'steps' } = Astro.props;
+---
+
+<div class={`ai phone-${phone}`} data-tabs>
+  <div class="chips" role="tablist" aria-label="AI tool">
+    {
+      AI_TOOLS.map((t, i) => (
+        <button class="chip-tab" type="button" role="tab" id={`ai-${t.id}`} aria-controls={`steps-${t.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+          <span class="disc"><img src={href(`/logos/${t.logo}.svg`)} alt="" width="17" height="17" /></span>
+          {t.name}
+        </button>
+      ))
+    }
+  </div>
+  <div class="ai-panel">
+    <div class="tab-stack">
+      {
+        AI_TOOLS.map((t, i) => (
+          <div class:list={['steps-panel', { shown: i === 0 }]} role="tabpanel" id={`steps-${t.id}`} aria-labelledby={`ai-${t.id}`}>
+            <ol class="steps">
+              {t.steps.map(([title, text]) => (
+                <li>
+                  <b>{title}</b>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))
+      }
+    </div>
+    <div class="chat" role="img" aria-label="Example: asked what is due in October and how much it counts, the AI answers from the course guide: Midterm project on 13 October and Assignment 3 on 27 October; projects are 60% of the grade, assignments 40%" data-md="skip">
+      <p class="chat-head">Example, with a made-up course</p>
+      <p class="me">What's due in October, and how much does it count?</p>
+      <div class="it">
+        <p>Two things:</p>
+        <ul>
+          <li>Midterm project<span>13 October</span></li>
+          <li>Assignment 3<span>27 October</span></li>
+        </ul>
+        <p style="margin-top: 8px">Projects are 60% of your grade, assignments 40%.</p>
+        <span class="src"><svg class="icon"><use href="#i-file"></use></svg>00 Course guide.md</span>
+      </div>
+    </div>
+  </div>
+</div>

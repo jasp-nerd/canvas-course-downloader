@@ -1,0 +1,27 @@
+---
+// Folder and file icons for the file window, in the colours people know the types by.
+interface Props {
+  kind: string;
+}
+const { kind } = Astro.props;
+const COLOUR: Record<string, string> = { pdf: '#e5352b', html: '#2f7de1', md: '#14202f', csv: '#1d9a5b', ics: '#e5352b', css: '#7a55d9', json: '#c98a00' };
+---
+
+{
+  kind === 'folder' ? (
+    <svg class="ficon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 6.500A2 2 0 0 1 4 4.500h4.700a2 2 0 0 1 1.400.6L11.500 6.500H20a2 2 0 0 1 2 2V10H2z" fill="#3f9be0" />
+      <rect x="2" y="8.300" width="20" height="11.700" rx="2" fill="#6cbcf5" />
+    </svg>
+  ) : (
+    <svg class="ficon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 3.500A1.500 1.500 0 0 1 6.500 2H14l5 5v13.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 20.500z" fill="#fff" stroke="#b9c2ce" stroke-width="1" />
+      <path d="M14 2l5 5h-3.500A1.500 1.500 0 0 1 14 5.500z" fill="#dfe4eb" stroke="#b9c2ce" stroke-width="1" stroke-linejoin="round" />
+      {kind === 'pdf' || kind === 'ics' || kind === 'csv' ? (
+        <rect x="5.500" y="12.500" width="13" height="6" fill={COLOUR[kind]} />
+      ) : (
+        <path d="M8 11.500h8M8 14.500h8M8 17.500h5" stroke={COLOUR[kind] ?? '#8b95a5'} stroke-width="1.600" stroke-linecap="round" />
+      )}
+    </svg>
+  )
+}

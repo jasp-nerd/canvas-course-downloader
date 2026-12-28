@@ -1,0 +1,42 @@
+---
+// A download as you find it on your computer: a file window over a real export (data/files.ts).
+import FileRows from './FileRows.astro';
+import { countFiles, listing } from '../data/files';
+
+interface Props {
+  dir: string;
+  name: string;
+  start: string;
+}
+const { dir, name, start } = Astro.props;
+const entries = listing(dir);
+// Phones show this many rows until asked for the rest.
+const FEW = 6;
+---
+
+<div class="files" data-md="skip">
+  <div class="files-bar">
+    <i class="lights" aria-hidden="true"></i>
+    <svg class="icon back" aria-hidden="true"><use href="#i-chevron"></use></svg>
+    <svg class="icon forward" aria-hidden="true"><use href="#i-chevron"></use></svg>
+    <b>{name}</b>
+    <svg class="icon find" aria-hidden="true"><use href="#i-search"></use></svg>
+  </div>
+  <div class="files-body">
+    <ul class="files-side" aria-hidden="true">
+      <li class="side-title">Favorites</li>
+      <li><svg class="icon"><use href="#i-monitor"></use></svg>Desktop</li>
+      <li><svg class="icon"><use href="#i-file"></use></svg>Documents</li>
+      <li class="here"><svg class="icon"><use href="#i-download"></use></svg>Downloads</li>
+    </ul>
+    <div class="files-list">
+      <p class="files-cols" aria-hidden="true"><span>Name</span><span>Kind</span></p>
+      <FileRows entries={entries} start={start} />
+      {entries.length > FEW && <button class="show-all" type="button" data-show-all>Show the rest</button>}
+    </div>
+  </div>
+  <div class="files-foot">
+    <span>{countFiles(entries)} files<em>Sample course, made-up content</em></span>
+    <slot />
+  </div>
+</div>

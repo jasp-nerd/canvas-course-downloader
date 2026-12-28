@@ -1,8 +1,16 @@
 ---
 import Base from '../layouts/Base.astro';
-import { href, LINKS, mailToSelf, STORE, tracked } from '../data/site';
+import Section from '../components/Section.astro';
+import Moves from '../components/Moves.astro';
+import { BROWSERS, storeUrl } from '../data/browsers';
+import { href, LINKS, mailToSelf } from '../data/site';
 
-const mail = mailToSelf(Astro.site!);
+const asks = [
+  ['Read and change all your data on all websites', "Schools run Canvas on their own addresses, so the extension looks at a page to see whether it's Canvas. Everywhere else it stops at once and reads nothing."],
+  ['Manage your downloads', 'To save the course files and the ZIP into your Downloads folder.'],
+  ['Block content on any page', "Lets it fetch your course files from Canvas's file server. It blocks nothing."],
+  ['Display notifications', 'To tell you when an automatic download of new files has finished.'],
+];
 ---
 
 <Base
@@ -11,85 +19,70 @@ const mail = mailToSelf(Astro.site!);
   ogTitle="Install Canvas Course Downloader"
   current="/download/"
 >
-  <section class="wrap narrow page-head">
-    <h1>Install Course Downloader</h1>
-    <p class="lead">
-      It's free, and it runs in the browser on your laptop or desktop. Pick your browser; it takes
-      a few seconds.
-    </p>
-    <p class="only-phone" style="margin-top: 20px">
-      <a class="btn btn-primary btn-lg" href={mail}>Email myself the link</a>
-    </p>
-  </section>
-
-  <section class="wrap narrow install-grid" aria-label="Browsers">
-    <div class="install-card">
-      <h2><img class="logo" src={href('/logos/chrome.svg')} alt="" width="32" height="32" /> Chrome</h2>
-      <p class="muted">Also Brave and other Chromium browsers. Updates come by themselves.</p>
-      <p><a class="btn btn-primary" href={tracked(STORE.chrome, 'download')}>Add to Chrome</a></p>
+  <Section class="page-top" title="title" flush>
+    <div class="head center">
+      <h1 id="title">Pick your browser</h1>
+      <p class="lead">It's free and updates by itself. It runs on a laptop or desktop, not on a phone.</p>
+      <a class="btn btn-primary btn-lg only-phone" href={mailToSelf(Astro.site!)} data-share data-md="skip">
+        <svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg>Send it to my laptop
+      </a>
     </div>
-    <div class="install-card">
-      <h2><img class="logo" src={href('/logos/edge.svg')} alt="" width="32" height="32" /> Edge</h2>
+    <div class="browser-row">
       {
-        STORE.edge ? (
-          <>
-            <p class="muted">From Edge Add&#8209;ons. Updates come by themselves.</p>
-            <p><a class="btn btn-primary" href={STORE.edge}>Add to Edge</a></p>
-          </>
-        ) : (
-          <>
-            <p class="muted">
-              Edge installs it from the Chrome Web Store too. Choose "Allow extensions from other
-              stores" when Edge asks, then Add to Chrome.
-            </p>
-            <p><a class="btn btn-light" href={tracked(STORE.chrome, 'download-edge')}>Open the store</a></p>
-          </>
-        )
+        BROWSERS.map((b) => (
+          <a class="browser" href={storeUrl(b, 'download')} data-browser={b.id} data-umami-event="install" data-umami-event-from="download">
+            <img src={href(`/logos/${b.id}.svg`)} alt="" width="40" height="40" />
+            <h2>{b.name}</h2>
+            <span>{b.note}</span>
+            <em>Add to {b.name}</em>
+          </a>
+        ))
       }
     </div>
-    <div class="install-card">
-      <h2><img class="logo" src={href('/logos/firefox.svg')} alt="" width="32" height="32" /> Firefox</h2>
-      {
-        STORE.firefox ? (
-          <>
-            <p class="muted">From Firefox Add&#8209;ons. Needs Firefox 140 or later.</p>
-            <p><a class="btn btn-primary" href={STORE.firefox}>Add to Firefox</a></p>
-          </>
-        ) : (
-          <p class="muted">
-            A Firefox version is coming. Follow the <a href={LINKS.releases}>releases on GitHub</a> to
-            hear when it's out.
-          </p>
-        )
-      }
+  </Section>
+
+  <Section title="moves-title" lit="l" flush>
+    <div class="head center"><h2 id="moves-title">Three clicks, then it saves</h2></div>
+    <div style="margin-top: 40px"><Moves /></div>
+  </Section>
+
+  <Section id="permissions" title="permissions-title">
+    <div class="faq-grid">
+      <div class="head">
+        <h2 id="permissions-title">What your browser asks, and why</h2>
+        <p class="lead">Chrome shows these lines before you add it. The <a href={href('/privacy/')}>privacy page</a> has every permission.</p>
+      </div>
+      <dl class="asks">
+        {asks.map(([line, why]) => <div><dt>{line}</dt><dd>{why}</dd></div>)}
+      </dl>
     </div>
-  </section>
+  </Section>
 
-  <section class="wrap narrow prose" aria-labelledby="after">
-    <h2 id="after">After installing</h2>
-    <ol>
-      <li>Open a course in Canvas. A <strong>Download course</strong> button appears next to its name.</li>
-      <li>Press it. A new tab shows the course saving; you can keep using Canvas or close it.</li>
-      <li>
-        When it's done, press <strong>Show in folder</strong>. On Windows, right-click the ZIP and
-        choose Extract All; on a Mac, double-click it. Start with the Open me page.
-      </li>
-    </ol>
-    <p>To save several courses, open your Canvas dashboard and press <strong>Download courses</strong>.</p>
-
-    <h2>Chrome says it can "read and change all your data"</h2>
-    <p>
-      That line is there because schools run Canvas on their own web addresses, so the extension
-      has to look at a page to know whether it's Canvas. The <a href={href('/privacy/')}>privacy page</a>{' '}
-      lists every permission and why it's needed. On every other site it stops right away and reads
-      nothing.
-    </p>
-
-    <h2>A specific version, or the code</h2>
-    <p>
-      Every release is on <a href={LINKS.releases}>GitHub</a> with the source code and ready-made
-      packages. Use the store if you can: a copy loaded by hand doesn't update itself, and your
-      settings and download history don't carry over between the two.
-    </p>
-  </section>
+  <Section title="after-title" lit="l">
+    <div class="faq-grid">
+      <div class="head"><h2 id="after-title">Good to know</h2></div>
+      <div>
+        <details class="qa" name="after" open>
+          <summary>I don't see the Download course button</summary>
+          <div><p>If Canvas was already open when you installed it, reload the page once. On some heavily changed Canvas themes the button can't find its place; <a href={LINKS.issues}>tell us your Canvas address</a>.</p></div>
+        </details>
+        <details class="qa" name="after">
+          <summary>How do I open the ZIP?</summary>
+          <div><p>On Windows, right-click it and choose Extract All. On a Mac, double-click it. Start with the page called Open me.</p></div>
+        </details>
+        <details class="qa" name="after">
+          <summary>How do I save many courses?</summary>
+          <div><p>Open your Canvas dashboard and press Download courses. Current and past courses are listed by term.</p></div>
+        </details>
+        <details class="qa" name="after">
+          <summary>How do I remove it?</summary>
+          <div><p>Right-click its icon in the toolbar and choose Remove. The courses you saved stay on your computer.</p></div>
+        </details>
+        <details class="qa" name="after">
+          <summary>Can I get an older version, or the code?</summary>
+          <div><p>Every release is on <a href={LINKS.releases}>GitHub</a> with its source and ready-made packages. Use the store if you can: a copy loaded by hand doesn't update itself, and your settings don't carry over between the two.</p></div>
+        </details>
+      </div>
+    </div>
+  </Section>
 </Base>

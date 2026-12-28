@@ -1,0 +1,37 @@
+---
+// "Ask your AI": copies or opens a plain question that points at /llms.txt, this site as text.
+import { ASK_PROMPT, href } from '../data/site';
+
+interface Props {
+  large?: boolean;
+}
+const { large = false } = Astro.props;
+const q = encodeURIComponent(ASK_PROMPT);
+const open = [
+  { name: 'ChatGPT', logo: 'chatgpt', ink: true, url: `https://chatgpt.com/?q=${q}` },
+  { name: 'Claude', logo: 'claude', ink: false, url: `https://claude.ai/new?q=${q}` },
+  { name: 'Perplexity', logo: 'perplexity', ink: false, url: `https://www.perplexity.ai/search?q=${q}` },
+];
+---
+
+<div class="split-btn" data-ask data-md="skip">
+  <button class:list={['btn btn-dark', large && 'btn-lg']} type="button" data-copy={ASK_PROMPT} data-umami-event="ask-ai" data-umami-event-with="copy">
+    <span class="stack">{['claude', 'chatgpt', 'notebooklm'].map((l) => <span class="disc"><img src={href(`/logos/${l}.svg`)} alt="" width="20" height="20" /></span>)}</span>
+    <span data-label data-done="Prompt copied">Ask your AI</span>
+  </button>
+  <button class:list={['btn btn-dark more', large && 'btn-lg']} type="button" aria-label="Choose where to ask" aria-expanded="false" data-menu-button>
+    <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
+  </button>
+  <div class="menu" data-menu hidden>
+    {
+      open.map((o) => (
+        <a href={o.url} target="_blank" rel="noopener" data-umami-event="ask-ai" data-umami-event-with={o.logo}>
+          <img class:list={{ 'logo-ink': o.ink }} src={href(`/logos/${o.logo}.svg`)} alt="" width="20" height="20" loading="lazy" />
+          Ask {o.name}
+        </a>
+      ))
+    }
+    <hr />
+    <a href={href('/llms.txt')}><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>Read llms.txt</a>
+  </div>
+</div>

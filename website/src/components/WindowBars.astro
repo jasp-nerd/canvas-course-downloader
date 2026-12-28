@@ -1,0 +1,17 @@
+---
+// How long the login lasts after graduating: schools per length, from data/windows.ts. One hue for
+// the schools that close within a year, grey for the rest, every bar with its own number.
+import { WINDOWS } from '../data/windows';
+const max = Math.max(...WINDOWS.map((w) => w.schools.length));
+---
+
+<dl class="windows">
+  {
+    WINDOWS.map((w) => (
+      <div class:list={{ late: w.id === 'longer' || w.id === 'open' }}>
+        <dt>{w.label}</dt>
+        <dd><i style={`width: ${((w.schools.length / max) * 80).toFixed(1)}%`} />{w.schools.length}</dd>
+      </div>
+    ))
+  }
+</dl>

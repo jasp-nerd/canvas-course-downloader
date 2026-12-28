@@ -1,0 +1,44 @@
+---
+// The store's written reviews as two slow rows, moving opposite ways. They stop under the pointer,
+// with focus, off screen, and with the button; with reduced motion they are rows to scroll. The
+// second copy of each row only closes the loop, so assistive tech and the Markdown skip it.
+import { REVIEWS } from '../data/reviews';
+import { href } from '../data/site';
+
+const COLOURS = ['#1a6dc2', '#a8326e', '#16704a', '#8a4b08', '#6a3fb5', '#b11e1e', '#2b5b74', '#4a5a12'];
+const colour = (name: string) => COLOURS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLOURS.length];
+---
+
+<div class="reviews" data-reviews>
+  {
+    REVIEWS.map((row) => (
+      <div class="review-row">
+        {[false, true].map((copy) => (
+          <ul class="review-track" aria-hidden={copy ? 'true' : undefined}>
+            {row.map((r) => (
+              <li class="review">
+                <blockquote>
+                  <p>{r.text}</p>
+                </blockquote>
+                <div class="review-by">
+                  <span class="face" style={`background: ${colour(r.name)}`} aria-hidden="true">{r.name[0]}</span>
+                  <span>
+                    <b>{r.name}</b>
+                    <small>{r.who ? `${r.who}, ${r.date}` : r.date}</small>
+                  </span>
+                  <span class="review-stars">
+                    <span class="stars" role="img" aria-label="5 out of 5 stars" data-md="skip">
+                      {[1, 2, 3, 4, 5].map(() => <svg class="icon" aria-hidden="true"><use href="#i-star" /></svg>)}
+                    </span>
+                    <img src={href('/logos/chrome.svg')} alt="Chrome Web Store" width="16" height="16" />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    ))
+  }
+</div>
+<button class="hold" type="button" data-hold>Pause</button>

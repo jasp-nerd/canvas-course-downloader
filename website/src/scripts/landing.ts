@@ -1,4 +1,4 @@
-// The landing page: the hero demo, "when does your Canvas close", and the course saving as you scroll.
+// The landing page: the hero demo, and the logos that change the headline.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -70,9 +70,11 @@ async function demo() {
   set(0);
   if (reduced) return finish();
 
-  const target = stage.querySelector('.target')!.getBoundingClientRect();
+  const button = stage.querySelector('.target')!;
+  const target = button.getBoundingClientRect();
   const box = stage.querySelector('.window')!.getBoundingClientRect();
-  if (cursor) {
+  // On a phone only the card is there: no page to click on, so it just saves.
+  if (cursor && cursor.getBoundingClientRect().width) {
     cursor.style.left = '70%';
     cursor.style.top = '74%';
     await wait(450);
@@ -82,8 +84,10 @@ async function demo() {
     await wait(1200);
     if (id !== run) return;
     cursor.classList.add('click');
-    await wait(160);
+    button.classList.add('pressed');
+    await wait(180);
     cursor.classList.remove('click');
+    button.classList.remove('pressed');
   }
   await wait(220);
   card.classList.add('shown');
@@ -106,7 +110,6 @@ async function demo() {
 }
 if (stage) {
   document.querySelector('[data-replay]')!.addEventListener('click', () => void demo());
-  stage.querySelector('.target')!.addEventListener('click', () => void demo());
   // Start when the stage is on screen, once.
   new IntersectionObserver((entries, io) => {
     if (!entries.some((e) => e.isIntersecting)) return;
@@ -115,46 +118,94 @@ if (stage) {
   }).observe(stage);
 }
 
-// Everything in the course: pick a kind, and while the section is on screen the ring fills and
-// the folder fills in, row by row.
-const ev = document.querySelector<HTMLElement>('[data-everything]');
-if (ev) {
-  // The ring beside the text, and on phones the one in the bar that stays on top of the tree.
-  const rings = ev.querySelectorAll('[data-ring="everything"]');
-  const statuses = ev.querySelectorAll<HTMLElement>('[data-ev-pct]');
-  let progress = reduced ? 1 : 0;
-  // Rows a phone folds away don't take a share of the progress.
-  const rows = () =>
-    [...ev.querySelectorAll<HTMLElement>('[data-tree]:not([hidden]) [data-row]')].filter(
-      (r) => r.getClientRects().length > 0,
-    );
-  const paint = () => {
-    rings.forEach((ring) => fill(ring, progress));
-    const list = rows();
-    const shown = Math.round(progress * list.length);
-    list.forEach((r, i) => r.classList.toggle('pending', i >= shown));
-    const text = progress >= 1 ? 'Saved' : `${Math.round(progress * 100)}%`;
-    statuses.forEach((s) => (s.textContent = text));
+// "Open it in …": each logo names itself in the headline and says what goes there.
+const swap = document.querySelector<HTMLElement>('[data-swap]');
+if (swap) {
+  const name = swap.querySelector<HTMLElement>('[data-swap-name]')!;
+  const text = swap.querySelector<HTMLElement>('[data-swap-text]')!;
+  const buttons = [...swap.querySelectorAll<HTMLButtonElement>('[data-tool]')];
+  let held = reduced;
+  let at = 0;
+  const show = (i: number) => {
+    at = i;
+    buttons.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
+    name.textContent = buttons[i]!.dataset.tool!;
+    text.textContent = buttons[i]!.dataset.text!;
   };
-  for (const input of ev.querySelectorAll<HTMLInputElement>('input[name="kind"]')) {
-    input.addEventListener('change', () => {
-      for (const panel of ev.querySelectorAll<HTMLElement>('[data-kind]'))
-        panel.hidden = panel.dataset.kind !== input.value;
-      paint();
+  buttons.forEach((b, i) => {
+    // A mouse only has to pass over; the first touch of any kind stops the slow walk.
+    b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && ((held = true), show(i)));
+    b.addEventListener('click', () => ((held = true), show(i)));
+    b.addEventListener('focus', () => b.matches(':focus-visible') && ((held = true), show(i)));
+  });
+  let seen = false;
+  new IntersectionObserver(([e]) => (seen = e!.isIntersecting), { threshold: 0.5 }).observe(swap);
+  const walk = setInterval(() => {
+    if (held) return clearInterval(walk);
+    if (seen && !document.hidden) show((at + 1) % buttons.length);
+  }, 2600);
+}
+
+// The file window: folders open in place, and a file opens on top of the page. PDFs go to a tab on
+// phones, which can't show one inside a page, and so does any click that asks for a new tab.
+for (const folder of document.querySelectorAll<HTMLButtonElement>('[data-folder]')) {
+  folder.addEventListener('click', () => {
+    const open = folder.getAttribute('aria-expanded') !== 'true';
+    folder.setAttribute('aria-expanded', String(open));
+    (folder.nextElementSibling as HTMLElement).hidden = !open;
+  });
+}
+for (const more of document.querySelectorAll<HTMLButtonElement>('[data-show-all]')) {
+  more.addEventListener('click', () => {
+    const list = more.closest('.files-list')!;
+    list.classList.add('all');
+    // The button goes, so the focus moves to the first row it brought.
+    list.querySelector<HTMLElement>(':scope > ul > li:nth-child(6) > .file')?.focus({ preventScroll: true });
+  });
+}
+const look = document.querySelector<HTMLDialogElement>('[data-look]');
+if (look) {
+  const body = look.querySelector<HTMLElement>('[data-look-body]')!;
+  const openInTab = look.querySelector<HTMLAnchorElement>('[data-look-open]')!;
+  for (const file of document.querySelectorAll<HTMLAnchorElement>('[data-file]')) {
+    file.addEventListener('click', async (e) => {
+      const framed = file.dataset.file === 'html' || file.dataset.file === 'pdf';
+      if (e.metaKey || e.ctrlKey || e.shiftKey || (file.dataset.file === 'pdf' && matchMedia('(pointer: coarse)').matches)) return;
+      e.preventDefault();
+      const list = file.closest('.files-list')!;
+      list.querySelector('.selected')?.classList.remove('selected');
+      file.classList.add('selected');
+      look.querySelector('[data-look-name]')!.textContent = file.querySelector('.fname')!.textContent;
+      openInTab.href = file.href;
+      body.replaceChildren();
+      look.showModal();
+      if (framed) {
+        const frame = document.createElement('iframe');
+        frame.title = file.querySelector('.fname')!.textContent!;
+        frame.src = file.href;
+        body.append(frame);
+        return;
+      }
+      const pre = document.createElement('pre');
+      body.append(pre);
+      try {
+        const answer = await fetch(file.href);
+        if (!answer.ok) throw new Error(String(answer.status));
+        // As text, never as HTML.
+        pre.textContent = await answer.text();
+      } catch {
+        pre.textContent = "This file couldn't be loaded. Try opening it in a tab.";
+      }
     });
   }
-  if (!reduced) {
-    // Progress follows the section through the screen: empty as it enters, full by the middle.
-    const update = () => {
-      const r = ev.getBoundingClientRect();
-      const p = (innerHeight * 0.85 - r.top) / (r.height * 0.6);
-      progress = Math.min(1, Math.max(0, p));
-      paint();
-    };
-    addEventListener('scroll', update, { passive: true });
-    addEventListener('resize', update);
-    update();
-  } else {
-    paint();
-  }
+  look.querySelector('[data-look-close]')!.addEventListener('click', () => look.close());
+  look.addEventListener('click', (e) => e.target === look && look.close());
+  look.addEventListener('close', () => body.replaceChildren());
 }
+
+// The reviews wait while nobody can see them, or after Pause.
+const reviews = document.querySelector('[data-reviews]');
+if (reviews) new IntersectionObserver(([e]) => reviews.classList.toggle('offscreen', !e!.isIntersecting)).observe(reviews);
+document.querySelector('[data-hold]')?.addEventListener('click', (e) => {
+  (e.currentTarget as HTMLElement).textContent = reviews?.classList.toggle('held') ? 'Play' : 'Pause';
+});

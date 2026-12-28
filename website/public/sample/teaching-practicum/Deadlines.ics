@@ -1,0 +1,61 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Course Downloader//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Teaching Practicum deadlines
+BEGIN:VEVENT
+UID:courses-107-assignments-1070@canvas.yourschool.edu
+DTSTAMP:20261226T112001Z
+DTSTART:20260915T215900Z
+DTEND:20260915T215900Z
+SUMMARY:Assignment 1
+DESCRIPTION:10 points
+URL:https://canvas.yourschool.edu/courses/107/assignments/1070
+END:VEVENT
+BEGIN:VEVENT
+UID:courses-107-quizzes-1071@canvas.yourschool.edu
+DTSTAMP:20261226T112001Z
+DTSTART:20260922T215900Z
+DTEND:20260922T215900Z
+SUMMARY:Week 3 quiz
+DESCRIPTION:5 points
+URL:https://canvas.yourschool.edu/courses/107/quizzes/1071
+END:VEVENT
+BEGIN:VEVENT
+UID:courses-107-assignments-1071@canvas.yourschool.edu
+DTSTAMP:20261226T112001Z
+DTSTART:20260929T215900Z
+DTEND:20260929T215900Z
+SUMMARY:Assignment 2
+DESCRIPTION:10 points
+URL:https://canvas.yourschool.edu/courses/107/assignments/1071
+END:VEVENT
+BEGIN:VEVENT
+UID:courses-107-assignments-1072@canvas.yourschool.edu
+DTSTAMP:20261226T112001Z
+DTSTART:20261013T215900Z
+DTEND:20261013T215900Z
+SUMMARY:Midterm project
+DESCRIPTION:30 points
+URL:https://canvas.yourschool.edu/courses/107/assignments/1072
+END:VEVENT
+BEGIN:VEVENT
+UID:courses-107-assignments-1073@canvas.yourschool.edu
+DTSTAMP:20261226T112001Z
+DTSTART:20261027T215900Z
+DTEND:20261027T215900Z
+SUMMARY:Assignment 3
+DESCRIPTION:10 points
+URL:https://canvas.yourschool.edu/courses/107/assignments/1073
+END:VEVENT
+BEGIN:VEVENT
+UID:courses-107-assignments-1074@canvas.yourschool.edu
+DTSTAMP:20261226T112001Z
+DTSTART:20261110T215900Z
+DTEND:20261110T215900Z
+SUMMARY:Final project
+DESCRIPTION:30 points
+URL:https://canvas.yourschool.edu/courses/107/assignments/1074
+END:VEVENT
+END:VCALENDAR

@@ -30,12 +30,13 @@ export const LINKS = {
   sponsors: 'https://github.com/sponsors/jasp-nerd',
 };
 
-/** From the Chrome Web Store listing, checked on `checked`. */
+/** Users in every store, and the Chrome Web Store's rating, checked on `checked`. */
 export const STATS = {
-  users: '3,000',
-  rating: '4.8',
-  ratings: 20,
-  checked: '2026-10-24',
+  /** Chrome, Edge and Firefox added up (4,130), rounded down. */
+  users: '4,000+',
+  rating: '4.9',
+  ratings: 44,
+  checked: '2026-12-26',
 };
 
 /** Store links carry where they were clicked, so the store's campaign report shows what works. */
@@ -60,3 +61,7 @@ export function mailToSelf(site: URL): string {
   const body = encodeURIComponent(`Install it on my laptop: ${new URL(href('/download/'), site)}`);
   return `mailto:?subject=${subject}&body=${body}`;
 }
+
+/** What "Ask your AI" copies or opens: a plain question that points at the site's own text version. */
+export const ASK_PROMPT =
+  'Read https://coursedownloader.com/llms.txt and help me save my Canvas courses before my access ends. Start by asking which university I go to.';

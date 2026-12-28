@@ -1,0 +1,114 @@
+---
+import Base from '../layouts/Base.astro';
+import Section from '../components/Section.astro';
+import AiPanel from '../components/AiPanel.astro';
+import Doc from '../components/Doc.astro';
+import InstallCta from '../components/InstallCta.astro';
+import { href } from '../data/site';
+
+const url = new URL(Astro.url.pathname, Astro.site).toString();
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'Study a Canvas course with AI',
+  description: 'How to get a whole Canvas course into NotebookLM, ChatGPT, Claude or a coding agent: what goes in, the file limits, and the steps.',
+  datePublished: '2026-12-26',
+  dateModified: '2026-12-26',
+  inLanguage: 'en',
+  mainEntityOfPage: url,
+  publisher: { '@id': new URL('/#org', Astro.site).toString() },
+};
+const toc = [
+  { slug: 'pack', text: "What's in a study pack" },
+  { slug: 'limits', text: 'How it fits each tool' },
+  { slug: 'agents', text: 'Coding agents' },
+  { slug: 'ask', text: 'What to ask' },
+  { slug: 'rules', text: "Your school's rules" },
+];
+---
+
+<Base
+  title="Study a Canvas course with NotebookLM, ChatGPT or Claude – Canvas Course Downloader"
+  description="Turn a whole Canvas course into files for NotebookLM, ChatGPT, Claude or a coding agent: one file per module, slides and PDFs, and a guide with every deadline."
+  ogTitle="Study a Canvas course with AI"
+  ogType="article"
+  jsonLd={jsonLd}
+  current="/study-with-ai/"
+>
+  <Section class="page-top" title="title">
+    <div class="head">
+      <h1 id="title">Study a Canvas course with AI</h1>
+      <p class="lead">
+        AI tools can't log in to your Canvas. Save the course as a study pack instead: a course
+        guide, one text file per module, and the slides and PDFs, cut to fit NotebookLM, ChatGPT or
+        Claude. You upload it yourself; nothing is sent anywhere before that.
+      </p>
+      <InstallCta campaign="study" large />
+    </div>
+  </Section>
+
+  <Section class="flood" title="steps-title" lit="l">
+    <div class="flood-grid">
+      <div class="head">
+        <h2 id="steps-title">Three steps, whichever you use</h2>
+      </div>
+      <AiPanel />
+    </div>
+  </Section>
+
+  <Doc toc={toc}>
+    <h2 id="pack">What's in a study pack</h2>
+    <p>One flat folder, so you can select everything and drag it in:</p>
+    <ul>
+      <li><code>00 Course guide.md</code>: what the course is, every deadline, how grading works, and what each other file holds.</li>
+      <li><code>01 Week 1.md</code>, <code>02 Week 2.md</code> and so on: the pages, assignments, quizzes and discussions of one module, in order.</li>
+      <li><code>M01 Lecture 01.pdf</code>: the slides and readings, named after the module they belong to.</li>
+      <li><code>_extras</code>: web links, and files the tool doesn't accept.</li>
+    </ul>
+    <p>It never holds other students' work, grades or scores.</p>
+
+    <h2 id="limits">How it fits each tool</h2>
+    <p>
+      Each tool takes a limited number of files. Pick yours in the settings and the pack is cut to
+      fit; a course that is too big is split into parts.
+    </p>
+    <table>
+      <thead><tr><th>Tool</th><th>Files per pack</th><th>Goes in</th></tr></thead>
+      <tbody>
+        <tr><td>NotebookLM</td><td>50</td><td>A notebook</td></tr>
+        <tr><td>NotebookLM Plus or Pro</td><td>100</td><td>A notebook</td></tr>
+        <tr><td>ChatGPT</td><td>25</td><td>A project</td></tr>
+        <tr><td>Claude</td><td>No limit</td><td>A project. PowerPoint files go to <code>_extras</code>.</td></tr>
+        <tr><td>Anything else, such as Gemini</td><td>No limit</td><td>Text only, as Markdown</td></tr>
+      </tbody>
+    </table>
+    <p>These are the sizes the extension uses. A tool may allow more on a paid plan.</p>
+
+    <h2 id="agents">Coding agents</h2>
+    <p>
+      For Claude Code, Codex or Cursor, pick <strong>Files for coding agents</strong>. You get the
+      whole course as a normal folder tree in Markdown, and three files on top:
+    </p>
+    <ul>
+      <li><code>AGENTS.md</code> tells the agent how the folder is laid out.</li>
+      <li><code>llms.txt</code> is an index of the course by module.</li>
+      <li><code>course.json</code> holds the modules, documents, grading weights and anything that's missing, as data.</li>
+    </ul>
+    <p>Every page starts with its type, title, module, due date, points and Canvas link. More for agents is in <a href={href('/agents.md')}>agents.md</a>.</p>
+
+    <h2 id="ask">What to ask</h2>
+    <ul>
+      <li>“Make a week-by-week study plan up to the final, from the course guide.”</li>
+      <li>“Quiz me on module 3. One question at a time, and tell me which slide the answer is on.”</li>
+      <li>“What do the rubrics of all assignments have in common?”</li>
+      <li>“Which readings does the midterm cover?”</li>
+    </ul>
+    <p>Answers can be wrong. Ask for the file an answer comes from, and check it there.</p>
+
+    <h2 id="rules">Your school's rules</h2>
+    <p>
+      Course material belongs to your teacher or school. Many schools have rules on uploading it to
+      AI tools and on using AI for graded work, so check yours first.
+    </p>
+  </Doc>
+</Base>

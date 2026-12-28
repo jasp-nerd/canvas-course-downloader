@@ -1,0 +1,17 @@
+---
+// A message people can send, shown as it will read, with a button that copies it.
+interface Props {
+  text: string;
+  /** Which message, for the visit counts. */
+  id: string;
+}
+const { text, id } = Astro.props;
+---
+
+<div class="message">
+  <blockquote>{text}</blockquote>
+  <button class="btn btn-light" type="button" data-copy={text} data-md="skip" data-umami-event="copy-message" data-umami-event-with={id}>
+    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+    <span data-label>Copy the message</span>
+  </button>
+</div>

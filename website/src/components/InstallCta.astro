@@ -1,21 +1,37 @@
 ---
-// The install button: the store on a laptop or desktop, an email with the link on a phone.
-import { href, mailToSelf, STORE, tracked } from '../data/site';
+// One install button for the visitor's own browser, swapped by scripts/common.ts, with the other
+// browsers as a row of logos under it when asked. On a phone it sends the link to a laptop instead.
+import { BROWSERS, storeUrl } from '../data/browsers';
+import { href, mailToSelf } from '../data/site';
 
 interface Props {
   /** Where on the site it was clicked, for the store's campaign report. */
   campaign: string;
   large?: boolean;
+  /** A shorter phone label, for the bar. */
+  short?: boolean;
 }
-const { campaign, large = false } = Astro.props;
+const { campaign, large = false, short = false } = Astro.props;
 ---
 
 <a
   class:list={['btn btn-primary only-desktop', { 'btn-lg': large }]}
-  href={tracked(STORE.chrome, campaign)}
-  data-install
-  data-fallback={href('/download/')}
+  href={storeUrl(BROWSERS[0]!, campaign)}
+  data-install={campaign}
+  data-umami-event="install"
+  data-umami-event-from={campaign}
 >
-  <svg class="icon" aria-hidden="true"><use href="#i-chrome"></use></svg>Add to Chrome, it's free
+  <span class="disc"><img src={href('/logos/chrome.svg')} alt="" width="20" height="20" /></span>
+  <span data-label>Add to Chrome</span>
+  <span class="free" data-md="skip">It's free</span>
 </a>
-<a class:list={['btn btn-primary only-phone', { 'btn-lg': large }]} href={mailToSelf(Astro.site!)}>Email myself the link</a>
+<a
+  class:list={['btn btn-primary only-phone', { 'btn-lg': large }]}
+  href={mailToSelf(Astro.site!)}
+  data-share
+  data-md="skip"
+  data-umami-event="send-link"
+  data-umami-event-from={campaign}
+>
+  <svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg>{short ? 'Get the link' : 'Send it to my laptop'}
+</a>
