@@ -70,7 +70,7 @@ function toMarkdown(main, url) {
     // Blocks inside a line (a link's name and note, a table cell's paragraphs) keep a space between.
     return ['p', 'div', 'span', 'h2', 'h3', 'li', 'small', 'em'].includes(n.tag) ? ` ${t} ` : pad(t);
   };
-  const line = (n) => (typeof n === 'string' ? n : n.children.map(inline).join('')).replace(/\s+/g, ' ').replace(/ ([.,;:!?)])/g, '$1').trim();
+  const line = (n) => (typeof n === 'string' ? n : n.children.map(inline).join('')).replace(/\s+/g, ' ').replace(/ ([.,;:!?)])(?!\w)/g, '$1').trim();
   const out = [];
   const push = (s) => s && out.push(s);
   const items = (n, depth = 0) =>

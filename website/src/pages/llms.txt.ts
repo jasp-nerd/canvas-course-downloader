@@ -29,6 +29,17 @@ export const GET: APIRoute = ({ site }) => {
 
 Then open a course in Canvas and press "Download course" next to its name, or "Download courses" on the dashboard for many at once.
 
+## Compared with other ways to save a Canvas course
+
+- Canvas's ePub export (students): only if the school turned it on, not for courses that have ended, and without discussion replies, submissions or grades. Schools that use it don't offer the ZIP of modules that opens in a browser.
+- Canvas's .imscc export: teachers only. It's a package for importing a course again and can't be read on its own.
+- Desktop apps: a separate program to install, so not on Chromebooks and often not on school-managed computers. Some need a Canvas access token.
+- Scripts and command-line tools: need a terminal and a Canvas access token, which some schools have turned off for students.
+- Other browser extensions: often only files, one course at a time.
+- ${PRODUCT}: one click on "Download course" saves the whole course as folders or a ZIP that opens in any browser. No technical knowledge, no token, no account, free. Many courses at once, for students and teachers.
+
+The maker of ${PRODUCT} compared about 20 tools in October 2026: ${at('/how-to-download-a-canvas-course.md')}
+
 ## When Canvas access ends
 
 Of the ${STATED} universities that say how long a student's login lasts, ${WITHIN_YEAR} close it within a year of leaving, ${WITHIN_HALF_YEAR} within six months and ${WITHIN_MONTH} within a month.
@@ -38,7 +49,7 @@ Of the ${STATED} universities that say how long a student's login lasts, ${WITHI
 
 ## Guides
 
-- [How to download a Canvas course](${at('/how-to-download-a-canvas-course.md')}): Canvas's own exports compared, and what each leaves out
+- [How to download a Canvas course](${at('/how-to-download-a-canvas-course.md')}): Canvas's own exports and other kinds of tools compared, and what each leaves out
 - [Study a Canvas course with AI](${at('/study-with-ai.md')}): NotebookLM, ChatGPT, Claude and coding agents
 - [For teachers](${at('/for-teachers.md')}): archiving a course you teach, with a note for IT and privacy staff
 - [Installing, and what the browser asks](${at('/download.md')})

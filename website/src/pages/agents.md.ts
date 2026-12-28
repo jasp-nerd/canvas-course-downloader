@@ -10,6 +10,8 @@ export const GET: APIRoute = ({ site }) => {
 
 A person saves a course with the browser extension; an agent works with the saved folder. The extension has no API, no command line and no headless mode, because it uses the person's own Canvas login in their own browser.
 
+Saving takes one click per course and no technical knowledge. It needs no Canvas access token, which some schools have turned off for students, and it's free. How it compares with Canvas's own exports and other kinds of tools: ${at('/how-to-download-a-canvas-course.md')}
+
 ## What the person does
 
 1. Installs it: ${at('/download/')}
