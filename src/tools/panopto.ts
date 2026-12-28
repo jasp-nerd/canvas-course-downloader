@@ -15,6 +15,8 @@ import { SITES } from './sites';
 const GUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 /** More than this in one folder is a school's whole library, not a course. */
 const MAX_LISTED = 300;
+/** Of a thousand folders each: what someone can see is mostly their own courses. */
+const MAX_FOLDER_PAGES = 5;
 
 /** Panopto numbers its languages; these are the ones we've seen for sure. */
 const LANGUAGES: Record<number, string> = { 0: 'en', 1: 'en', 5: 'fr' };
@@ -70,20 +72,49 @@ async function read(page: ToolPage, id: string): Promise<Recording | null> {
   return {
     title: info.Delivery.SessionName?.trim() || 'Recording',
     captions: captionsOf(captions),
-    // Without a size, the single-file version isn't made (yet). Any page of the
-    // site lets our script fetch it; this one shows next to nothing.
+    // Without a size, the single-file version isn't made (yet).
     ...(file && (size || info.DownloadUrl)
-      ? {
-          video: {
-            url: file,
-            contentType: 'video/mp4',
-            size,
-            route: { via: `${page.url.origin}/Panopto/robots.txt` },
-          },
-        }
+      ? { video: { url: file, contentType: 'video/mp4', size, tool: {} } }
       : {}),
   };
 }
+
+/**
+ * Canvas opens a course's folder at "#folderID=…", and an answer doesn't tell us
+ * what's after "#". Panopto's public API does say which course a folder is of:
+ * "Canvas\123", with the name the school gave Canvas in front.
+ */
+async function courseFolder(page: ToolPage, course: string): Promise<string | null> {
+  const request = 'http://schemas.datacontract.org/2004/07/Panopto.Server.Services.PublicAPI.V40';
+  const operation = 'GetFoldersWithExternalContextList';
+  for (let at = 0, seen = 0; at < MAX_FOLDER_PAGES; at++) {
+    const answer = await page.get({
+      path: '/Panopto/PublicAPI/4.6/SessionManagement.svc',
+      headers: {
+        'Content-Type': 'text/xml; charset=utf-8',
+        SOAPAction: `http://tempuri.org/ISessionManagement/${operation}`,
+      },
+      body: `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><${operation} xmlns="http://tempuri.org/"><auth/><request xmlns:a="${request}"><a:Pagination><a:MaxNumberResults>1000</a:MaxNumberResults><a:PageNumber>${at}</a:PageNumber></a:Pagination></request><searchQuery/></${operation}></s:Body></s:Envelope>`,
+    });
+    const xml = new DOMParser().parseFromString(answer ?? '', 'text/xml');
+    const all = (inside: Document | Element, tag: string) => [
+      ...inside.getElementsByTagNameNS('*', tag),
+    ];
+    const folders = all(xml, 'FolderWithExternalContext');
+    const ofCourse = folders.filter((f) =>
+      all(f, 'ExternalIds').some((ids) =>
+        [...ids.children].some((id) => id.textContent.split('\\').pop() === course),
+      ),
+    );
+    // Two are of two Canvases with a course of this number: we can't tell which is ours.
+    if (ofCourse.length) return ofCourse.length > 1 ? null : folderId(all(ofCourse[0]!, 'Id'));
+    seen += folders.length;
+    if (!folders.length || seen >= Number(all(xml, 'TotalNumberResults')[0]?.textContent)) break;
+  }
+  return null;
+}
+
+const folderId = (ids: Element[]) => GUID.exec(ids[0]?.textContent ?? '')?.[0] ?? null;
 
 interface Sessions {
   d?: { Results?: { DeliveryID?: string }[]; Subfolders?: { ID?: string }[] };
@@ -139,4 +170,5 @@ export const panopto: RecordingService = {
   shown,
   read,
   list,
+  courseFolder,
 };

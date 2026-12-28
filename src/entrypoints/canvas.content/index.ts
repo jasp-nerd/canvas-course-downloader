@@ -20,7 +20,6 @@ import { courseIdFromPath, isCanvasPage } from '../../canvas/detect';
 import { onMessage, sendMessage } from '../../messaging';
 import { loadInventory } from '../../storage/inventory';
 import { loadSettings, saveSettings } from '../../storage/settings';
-import { isToolPage } from '../../tools/page';
 // With cssInjectionMode 'ui', WXT puts these (and the components' styles) in
 // each of our shadow roots, never in the Canvas page itself.
 import '../../ui/theme.css';
@@ -30,7 +29,6 @@ import { loadCanvasFonts } from './fonts';
 import PageButton from './PageButton.svelte';
 import ProfileQuestion from './ProfileQuestion.svelte';
 import { pageState } from './state.svelte';
-import { answerForTool } from './tool-page';
 import UpdatesNote from './UpdatesNote.svelte';
 
 type StartExport = (
@@ -47,7 +45,6 @@ export default defineContentScript({
   runAt: 'document_idle',
   cssInjectionMode: 'ui',
   async main(ctx) {
-    if (isToolPage(location)) return answerForTool();
     if (!isCanvasPage(document, location.hostname)) return;
     // Our own pages offer "Go to <school>" from this. One write per page load:
     // Canvas's in-page navigation doesn't run the script again.

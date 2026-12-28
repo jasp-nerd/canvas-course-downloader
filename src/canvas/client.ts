@@ -9,10 +9,8 @@
 // the student's own Canvas pages. (A formula computed from the header alone
 // overshoots: requests still in transit aren't in Canvas's count yet.)
 
-/** How a recording from another tool is fetched, which `withToolFiles` takes care of. */
-export interface FileRoute {
-  /** "anyone" when the address alone is enough, or a page of the tool whose script fetches it. */
-  via: string;
+/** A recording's file in another tool, which `withToolFiles` fetches. */
+export interface ToolFile {
   /** The sound, when the tool keeps it in a file of its own, to join with the picture. */
   sound?: string;
 }
@@ -251,10 +249,10 @@ export function createCanvasClient(options: CanvasClientOptions) {
     /**
      * A file body as a streaming Response. The request counts against Canvas's
      * rate limit only until the headers arrive, so long downloads don't hold
-     * back API calls. A `route` is for recordings in other tools, which only
+     * back API calls. `tool` is for recordings in other tools, which only
      * `withToolFiles` knows how to fetch.
      */
-    async download(url: string, _route?: FileRoute): Promise<Response> {
+    async download(url: string, _tool?: ToolFile): Promise<Response> {
       return (await request(url, 'body')).response!;
     },
 

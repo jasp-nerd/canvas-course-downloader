@@ -1,5 +1,4 @@
-// How each tool we read is told apart by its address. Our script runs on every
-// page, so this is all it takes along to know where to answer.
+// How each tool we read is told apart by its address.
 
 type Site = (url: { hostname: string; pathname: string; hash: string }) => boolean;
 

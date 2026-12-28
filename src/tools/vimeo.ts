@@ -24,8 +24,7 @@ export const vimeo: RecordingService = {
   open: true,
   ours: (url) => /^(www\.|player\.)?vimeo\.com$/.test(url.hostname) && Boolean(idOf(url)),
   shown: (url) => ({ recording: idOf(url)! }),
-  // Not the player itself, which in a background tab can wait forever for its video.
-  address: (id) => `https://player.vimeo.com${playerPath(id, '/captions')}`,
+  address: (id) => `https://player.vimeo.com${playerPath(id)}`,
   async read(page, id) {
     const config = parseJson<Config>(await page.get(playerPath(id, '/config')));
     if (!config?.video) return null;

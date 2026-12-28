@@ -56,9 +56,7 @@ export const yuja: RecordingService = {
     return {
       title: answer.video.videoTitle?.trim() || 'Recording',
       captions: captionsOf([{ language: LANGUAGES[language] ?? '', cues: captionCues(captions) }]),
-      ...(mp4 && size
-        ? { video: { url: mp4, contentType: 'video/mp4', size, route: { via: 'anyone' } } }
-        : {}),
+      ...(mp4 && size ? { video: { url: mp4, contentType: 'video/mp4', size, tool: {} } } : {}),
     };
   },
 };

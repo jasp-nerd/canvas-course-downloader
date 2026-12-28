@@ -4,9 +4,10 @@
 
 ### New
 
-- **Lecture recordings.** Recordings on Panopto, Canvas Studio, Kaltura, YuJa, Echo360, Zoom and Vimeo that are in your course are saved with the video and what's said in them, as captions and as a page you can search. If you can watch a recording, it's saved, also when its download button is turned off. Vimeo videos keep playing from Vimeo instead. A course's whole Panopto folder is saved as well.
-- **Transcripts for videos without captions.** Study packs for AI now include what's said in your Canvas videos. It's written down on your own computer, nothing is uploaded. You can turn it on for other downloads in the settings, under Advanced. It works for English, Spanish, French, German, Italian, Dutch and Polish.
-- **Reading lists** from Talis, Leganto and Keylinks are saved with every title, link and note. From Talis you also get a file for Zotero or EndNote.
+- **Beta: lecture recordings.** Recordings on Panopto, Canvas Studio, Kaltura, YuJa and Echo360 that are in your course are saved with the video and what's said in them, as captions and as a page you can search. If you can watch a recording there, it's saved, also when its download button is turned off. A course's whole Panopto folder is saved as well. From Zoom and Vimeo you get what's said, and a link to the video.
+- **Beta: reading lists** from Talis, Leganto and Keylinks are saved with every title, link and note. From Talis you also get a file for Zotero or EndNote.
+- **Beta: transcripts for videos without captions**, also in study packs for AI. They're written down on your own computer, nothing is uploaded. It works for English, Spanish, French, German, Italian, Dutch and Polish.
+- The betas are off until you turn them on in the settings, under Advanced. There's a link there to tell me whether they work at your school.
 - **New Quizzes.** Your questions, answers, scores and feedback are saved for as far as your teacher shows them. Teachers get the questions with the answer key.
 - **Links back to Canvas for what couldn't be saved.** Files and videos that were linked in a page, assignment or discussion now say which one, with a link to it, on the results page and in the overview. For a discussion reply it opens the thread at that reply ([#24](https://github.com/jasp-nerd/canvas-course-downloader/issues/24)).
 - The course picker shows who teaches each course and you can search by teacher, so two courses with the same name are easy to tell apart.

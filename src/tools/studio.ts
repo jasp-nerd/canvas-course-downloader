@@ -58,7 +58,7 @@ export const studio: RecordingService = {
               contentType: 'video/mp4',
               // For a stream this is the size of its index, not of the video.
               size: file.mime_type === 'video/mp4' ? (file.metadata?.size ?? 0) : 0,
-              route: { via: 'anyone' },
+              tool: {},
             },
           }
         : {}),

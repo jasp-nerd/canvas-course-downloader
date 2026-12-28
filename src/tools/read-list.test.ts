@@ -7,14 +7,12 @@ import { countReadings, type ReadingList, type ReadingSection } from './reading-
 function page(address: string, answers: Record<string, unknown>): ToolPage {
   const self: ToolPage = {
     url: new URL(address),
-    until: (found) => Promise.resolve(found(self.url)),
     go(next) {
       self.url = new URL(next);
       return Promise.resolve();
     },
     size: () => Promise.resolve(0),
     header: () => Promise.resolve(null),
-    fetched: () => Promise.resolve(null),
     get(request) {
       const path = typeof request === 'string' ? request : request.path;
       const answer = answers[path.split('?')[0]!];

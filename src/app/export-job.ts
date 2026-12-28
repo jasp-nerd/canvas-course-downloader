@@ -280,11 +280,9 @@ export async function exportCourses(input: {
     }
   }
 
-  // Study packs are for tools that read, so they always get what's said in videos.
-  const transcripts =
-    studyPack || settings.transcripts
-      ? createTranscripts(input.signal, input.skipTranscripts)
-      : undefined;
+  const transcripts = settings.transcripts
+    ? createTranscripts(input.signal, input.skipTranscripts)
+    : undefined;
 
   for (const course of courses) {
     if (input.signal.aborted) break;
@@ -327,7 +325,7 @@ export async function exportCourses(input: {
             }
           : {}),
         ...(studyPack ? { studyPack } : {}),
-        ...(input.quiet ? {} : { visitTool: toolVisitor(input.signal) }),
+        ...(settings.otherTools && !input.quiet ? { visitTool: toolVisitor(input.signal) } : {}),
         ...(settings.profile === 'agents' ? { agents: true } : {}),
         ...(transcripts
           ? {

@@ -1,7 +1,7 @@
-// Zoom cloud recordings. The player plays MP4 files on a server of Zoom's that
-// only Zoom's pages may fetch from, in a few views; we take the speaker with what
-// they share. A link with a passcode nobody put in it stays closed.
-import { parseJson } from './page';
+// Zoom cloud recordings, by a link people share: what's said in them. The video
+// stays there, because Zoom's servers give it to Zoom's own player only. A link
+// with a passcode nobody put in it stays closed.
+import { pageHtml, parseJson, type ToolPage } from './page';
 import { captionCues, captionsOf, type RecordingService } from './recording';
 import { SITES } from './sites';
 
@@ -11,12 +11,23 @@ interface Info {
     fileStartTime?: number;
     transcriptUrl?: string;
     ccUrl?: string;
-    viewMp4WithshareUrl?: string;
-    gallaryMp4WithshareUrl?: string;
-    viewMp4Url?: string;
-    shareMp4Url?: string;
-    mp4Url?: string;
   };
+}
+
+const API = '/nws/recording/1.0/play';
+/** A setting in the script on Zoom's pages: "fileId: 'ab12…'". */
+const setting = (html: string, name: string) => new RegExp(`\\b${name}: '([^']+)'`).exec(html)?.[1];
+
+/** The player's page names the file. The page of a shared link only says where that player is. */
+async function fileId(page: ToolPage): Promise<string | undefined> {
+  const html = await pageHtml(page);
+  const meeting = setting(html, 'meetingId');
+  if (setting(html, 'fileId') || !meeting) return setting(html, 'fileId');
+  const shared = parseJson<{ result?: { redirectUrl?: string } }>(
+    await page.get(`${API}/share-info/${meeting}`),
+  );
+  const player = shared?.result?.redirectUrl;
+  return player && setting(await pageHtml(page, player), 'fileId');
 }
 
 export const zoom: RecordingService = {
@@ -32,33 +43,15 @@ export const zoom: RecordingService = {
   async read(page, id) {
     const there = this.shown(page.url);
     if (!there || !('recording' in there) || there.recording !== id) return null;
-    const address = await page.fetched(/\/nws\/recording\/[^?]*\/play\/info\//);
-    const info = parseJson<Info>(address && (await page.get(address)))?.result;
+    const file = await fileId(page);
+    const info = parseJson<Info>(file ? await page.get(`${API}/info/${file}`) : null)?.result;
     if (!info) return null;
-    const file = info.transcriptUrl || info.ccUrl;
+    const captions = info.transcriptUrl || info.ccUrl;
     const day = info.fileStartTime ? new Date(info.fileStartTime).toISOString().slice(0, 10) : '';
-    const mp4 =
-      info.viewMp4WithshareUrl ||
-      info.gallaryMp4WithshareUrl ||
-      info.viewMp4Url ||
-      info.shareMp4Url ||
-      info.mp4Url;
-    const size = mp4 ? await page.size(mp4) : 0;
     return {
       // Every lecture of a course has the same name in Zoom.
       title: [info.meet?.topic?.trim() || 'Zoom recording', day].filter(Boolean).join(' '),
-      captions: captionsOf([{ cues: captionCues(file ? await page.get(file) : null) }]),
-      // Any page of the site under /rec/ will do to fetch it through, even a missing one.
-      ...(mp4 && size
-        ? {
-            video: {
-              url: mp4,
-              contentType: 'video/mp4',
-              size,
-              route: { via: `${page.url.origin}/rec/robots.txt` },
-            },
-          }
-        : {}),
+      captions: captionsOf([{ cues: captionCues(captions ? await page.get(captions) : null) }]),
     };
   },
 };

@@ -1,6 +1,6 @@
 // What we read of a recording in another tool (Panopto and the like), and how
 // each of those tools is told apart from its addresses.
-import type { FileRoute } from '../canvas/client';
+import type { ToolFile } from '../canvas/client';
 import type { Said } from '../export/transcript';
 import type { ToolPage } from './page';
 
@@ -15,7 +15,7 @@ export interface Recording {
     url: string;
     contentType: string;
     size: number;
-    route: FileRoute;
+    tool: ToolFile;
   };
 }
 
@@ -37,6 +37,8 @@ export interface RecordingService {
   read(page: ToolPage, id: string): Promise<Recording | null>;
   /** The recordings in a folder and where each can be watched, in the order the service lists them. */
   list?(page: ToolPage, folder: string): Promise<{ id: string; url: string }[]>;
+  /** The folder of a Canvas course, for when Canvas sends people there without saying which it is. */
+  courseFolder?(page: ToolPage, course: string): Promise<string | null>;
   /** Plays for anyone, also in a saved page, so a video that stays there isn't missing. */
   open?: true;
 }

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { CanvasClient } from '../../canvas/client';
 import type { ToolPage } from '../../tools/page';
+import { panopto } from '../../tools/panopto';
 import { captionCues } from '../../tools/recording';
 import { recordingAt } from '../../tools/read-recording';
 import { newCourseExport } from '../context';
@@ -91,8 +92,9 @@ it('saves captions always, and the video whenever Panopto has it as one file', a
   // 1 and 2 share a name; 2 has no download button, but plays; 3 has nothing to save; 4 is closed.
   const visits: string[] = [];
   const page = {
-    url: new URL(PANOPTO),
-    until: (found: (url: URL) => unknown) => Promise.resolve(found(new URL(visits.at(-1)!))),
+    get url() {
+      return new URL(visits.at(-1)!);
+    },
     size: () => Promise.resolve(1000),
     get(request: string | { body: URLSearchParams }) {
       if (typeof request === 'string')
@@ -165,7 +167,6 @@ it('finds the recording behind a tool Canvas does not name, and saves one found 
   const opened = new URL(`https://school.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=${ID}1`);
   const page = {
     url: opened,
-    until: (found: (url: URL) => unknown) => Promise.resolve(found(opened)),
     size: () => Promise.resolve(0),
     get(request: string | { body: URLSearchParams }) {
       if (typeof request === 'string')
@@ -192,4 +193,19 @@ it('finds the recording behind a tool Canvas does not name, and saves one found 
   expect(transcript?.kind === 'document' && transcript.transcriptOf).toEqual(
     expect.arrayContaining([copied, embed]),
   );
+});
+
+it("finds a course's own Panopto folder by the course's number", async () => {
+  const folder = (n: number, course: string) =>
+    `<a:FolderWithExternalContext><Id xmlns="p">${ID}${n}</Id><a:ExternalIds xmlns:b="s"><b:string>${course}</b:string></a:ExternalIds></a:FolderWithExternalContext>`;
+  const find = (...folders: string[]) =>
+    panopto.courseFolder!(
+      {
+        get: () => Promise.resolve(`<r xmlns:a="f">${folders.join('')}</r>`),
+      } as unknown as ToolPage,
+      '12',
+    );
+  expect(await find(folder(1, 'Canvas\\112'), folder(2, 'Canvas\\12'))).toBe(`${ID}2`);
+  // Two Canvases that share a Panopto each have a course 12: a wrong one is worse than none.
+  expect(await find(folder(1, 'Canvas\\12'), folder(2, 'Medicine\\12'))).toBeNull();
 });

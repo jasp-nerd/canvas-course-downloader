@@ -73,11 +73,11 @@ For several courses, press **Download courses** on your Canvas dashboard.
 
 ## Privacy and permissions
 
-Nothing about you or your courses is sent to the developer or anyone else. The content script runs on every HTTPS page because schools run Canvas on their own addresses, like `canvas.university.edu`; it stops at once on pages that aren't Canvas or a reading list or recording from your course. Host access is limited to `*.instructure.com`, and Canvas's file server is only reached after you allow it in the settings. The [privacy policy](PRIVACY.md) explains every permission.
+Nothing about you or your courses is sent to the developer or anyone else. The content script runs on every HTTPS page because schools run Canvas on their own addresses, like `canvas.university.edu`; it stops at once on pages that aren't Canvas. Host access is limited to `*.instructure.com`, and Canvas's file server is only reached after you allow it in the settings. The [privacy policy](PRIVACY.md) explains every permission.
 
 ## Known limitations
 
-- From recordings in other tools (Panopto, Canvas Studio, Kaltura, YuJa, Echo360, Zoom, Vimeo) you get the video and what's said in them, but from Vimeo only what's said. Microsoft Stream and Mediasite aren't supported.
+- Recordings in other tools are a beta you turn on in the settings. From Panopto, Canvas Studio, Kaltura, YuJa and Echo360 you get the video and what's said in it, from Zoom and Vimeo only what's said. Microsoft Stream and Mediasite aren't supported.
 - You need to be logged in to Canvas. There's no API-token mode.
 - Saved pages are clean copies of the content, not pixel copies of Canvas.
 - Choosing your own folder needs Chrome or Edge.

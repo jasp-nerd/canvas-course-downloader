@@ -1,7 +1,7 @@
 // The course model an export builds before anything is written: every file to
 // fetch, every document to render, and everything that couldn't be captured.
 
-import type { FileRoute } from '../canvas/client';
+import type { ToolFile } from '../canvas/client';
 
 export const CONTENT_TYPES = [
   'files',
@@ -63,8 +63,8 @@ export interface RemoteEntry extends EntryBase {
   mediaKeys?: string[];
   /** For a recording from another tool: the Canvas pages and module items that show it. */
   shownOn?: string[];
-  /** For a recording from another tool: how its file is fetched. */
-  route?: FileRoute;
+  /** For a recording from another tool. */
+  tool?: ToolFile;
 }
 
 /** A page we generate from Canvas content (HTML or Markdown at the end). */
@@ -136,7 +136,7 @@ export interface PlannedFile {
         /** Saved before, but changed on Canvas since. */
         changed?: boolean;
         foundIn?: FoundIn;
-        route?: FileRoute;
+        tool?: ToolFile;
       }
     | {
         kind: 'text';

@@ -24,6 +24,6 @@ export const isReadingListTool = (url: string | undefined) =>
   );
 
 export async function readReadingList(page: ToolPage): Promise<ReadingList | null> {
-  const read = await page.until(readerFor);
+  const read = readerFor(page.url);
   return read && read(page);
 }

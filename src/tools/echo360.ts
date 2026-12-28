@@ -74,8 +74,7 @@ async function videoOf(page: ToolPage, player: Player['data']): Promise<Recordin
     url: picture,
     contentType: 'video/mp4',
     size: (await page.size(picture)) + (await page.size(sound)),
-    // Any page of the site lets its script fetch them.
-    route: { via: `${page.url.origin}/robots.txt`, sound },
+    tool: { sound },
   };
 }
 

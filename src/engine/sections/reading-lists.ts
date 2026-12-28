@@ -10,7 +10,7 @@ import {
 } from '../../tools/reading-list';
 import { isReadingListTool, readReadingList } from '../../tools/read-list';
 import type { VisitTool } from '../../tools/page';
-import { addDocument, addText, inTurns, MAX_TABS, type CourseExport } from '../context';
+import { addDocument, addText, inTurns, MAX_VISITORS, type CourseExport } from '../context';
 import { cleanCanvasHtml } from '../../export/html';
 import { escapeHtml } from '../render';
 
@@ -29,7 +29,7 @@ export async function exportReadingLists(ctx: CourseExport, visit: VisitTool): P
 
   const toOpen = [...tools.values()].slice(0, MAX_LISTS);
   const lists = new Map<string, ReadingList>();
-  await inTurns(toOpen, MAX_TABS, async ({ launch }) => {
+  await inTurns(toOpen, MAX_VISITORS, async ({ launch }) => {
     try {
       const list = await visit(launch, readReadingList);
       if (list) lists.set(launch, list);

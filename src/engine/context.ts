@@ -257,8 +257,8 @@ export function noteNotCaptured(ctx: CourseExport, item: NotCaptured): void {
   ctx.notCaptured.push({ ...item, text: item.text.trim() });
 }
 
-/** Other tools opened at once: quicker than one by one, without a row of tabs appearing. */
-export const MAX_TABS = 3;
+/** Other tools read at once: quicker than one by one, and easy on their servers. */
+export const MAX_VISITORS = 3;
 
 /** Does something for every item, `many` at a time. */
 export async function inTurns<T>(items: T[], many: number, run: (item: T) => Promise<void>) {

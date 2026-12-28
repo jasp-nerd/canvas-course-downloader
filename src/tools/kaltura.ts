@@ -38,7 +38,7 @@ async function videoOf(page: ToolPage, ks: string, entryId: string) {
   if (!best) return undefined;
   const url = await call<string>(page, 'flavorAsset/action/getUrl', { ks, id: best.id });
   if (typeof url !== 'string' || !URL.canParse(url)) return undefined;
-  return { url, contentType: 'video/mp4', size: best.size! * 1024, route: { via: 'anyone' } };
+  return { url, contentType: 'video/mp4', size: best.size! * 1024, tool: {} };
 }
 
 /** Kaltura counts people by school ("partner"), which its pages mention in many ways. */

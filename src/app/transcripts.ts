@@ -1,6 +1,6 @@
 // Transcripts during a download: fetches a video, has it written down, and
 // keeps the video for a moment so saving it doesn't fetch it again.
-import { CanvasError, type CanvasClient, type FileRoute } from '../canvas/client';
+import { CanvasError, type CanvasClient, type ToolFile } from '../canvas/client';
 import {
   createTranscriber,
   SpeechModelError,
@@ -29,13 +29,13 @@ export function createTranscripts(stop: AbortSignal, skip: AbortSignal | undefin
   return {
     async write(
       canvas: CanvasClient,
-      file: { url: string; name: string; route?: FileRoute | undefined },
+      file: { url: string; name: string; tool?: ToolFile | undefined },
       onProgress: (done: number) => void,
     ): Promise<Transcript | null> {
       if (ended.signal.aborted || failures > 1) return null;
       let video: Blob;
       try {
-        const response = await canvas.download(file.url, file.route);
+        const response = await canvas.download(file.url, file.tool);
         const type = response.headers.get('content-type') ?? '';
         if (!response.body || type.startsWith('text/html')) {
           void response.body?.cancel().catch(() => {});

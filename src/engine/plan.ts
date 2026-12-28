@@ -97,7 +97,7 @@ export interface PlanInput {
   studyPack?: AiTarget;
   /** A copy in Markdown with AGENTS.md, llms.txt and course.json, for coding agents and scripts. */
   agents?: boolean;
-  /** Opens reading lists and recordings, which are in other systems. Left out when nobody is at the computer. */
+  /** Reads reading lists and recordings, which are in other systems. Left out unless the user asked for them. */
   visitTool?: VisitTool;
   /** Writes down what's said in videos without captions. */
   transcribe?: WriteTranscript;
@@ -291,7 +291,11 @@ export async function planCourseExport(input: PlanInput): Promise<ExportPlan> {
   }
   if (types.linkedFiles && input.visitTool) {
     progress('Looking for lecture recordings…');
-    await exportRecordings(ctx, input.visitTool, { pages: !studyPack, onlyNew: input.onlyNew });
+    await exportRecordings(ctx, input.visitTool, {
+      pages: !studyPack,
+      transcribe: Boolean(input.transcribe),
+      onlyNew: input.onlyNew,
+    });
   }
   if (frontPage && course.default_view === 'wiki') ctx.home = courseUrl(ctx, `pages/${frontPage}`);
 
@@ -458,7 +462,7 @@ function finalize(
           ...(changed.has(entry) ? { changed: true } : {}),
           ...(entry.canvasId ? { canvasId: entry.canvasId } : {}),
           ...(entry.foundIn ? { foundIn: entry.foundIn } : {}),
-          ...(entry.route ? { route: entry.route } : {}),
+          ...(entry.tool ? { tool: entry.tool } : {}),
         },
       };
     }

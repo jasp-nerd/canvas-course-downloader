@@ -9,7 +9,7 @@ import type { Recording, RecordingService } from '../../tools/recording';
 import { recordingAt } from '../../tools/read-recording';
 import { borderless } from '../tool-links';
 import { savedBefore } from '../../storage/inventory';
-import { addDocument, inTurns, MAX_TABS, noteNotCaptured, type CourseExport } from '../context';
+import { addDocument, inTurns, MAX_VISITORS, noteNotCaptured, type CourseExport } from '../context';
 import { keepsFile } from '../options';
 import { escapeHtml } from '../render';
 import { TRANSCRIBE_MAX_BYTES, transcriptHtml } from '../transcripts';
@@ -18,7 +18,7 @@ import type { PreviousExport, RemoteEntry } from '../types';
 /** What tabs with recordings are called in course menus, for schools with an address of their own. */
 const NAMED_LIKE_ONE =
   /panopto|\brecordings?\b|\blecture (capture|videos?)\b|\bvideos?\b|opnames?\b|videocolleges?|aufzeichnung|grabaci|enregistrement/i;
-/** Tabs opened for one course: one shows many recordings, unless each has its own key. */
+/** Pages opened for one course: one shows many recordings, unless each has its own key. */
 const MAX_VISITS = 40;
 /** A tool that doesn't open twice won't open at all, and every try takes a while. */
 const MAX_CLOSED = 2;
@@ -47,7 +47,7 @@ interface Found {
 export async function exportRecordings(
   ctx: CourseExport,
   visit: VisitTool,
-  options: { pages: boolean; onlyNew?: PreviousExport | undefined },
+  options: { pages: boolean; transcribe?: boolean; onlyNew?: PreviousExport | undefined },
 ): Promise<void> {
   const bySite = new Map<string, Found[]>();
   /** `address` is where it goes, when `open` is one of Canvas's that doesn't say. */
@@ -79,7 +79,7 @@ export async function exportRecordings(
       add(borderless(tab.url), tab.name, tab.name, tab.url, tab.address);
 
   const sites = [...bySite.values()];
-  await inTurns(sites, MAX_TABS, (found) => readSite(ctx, visit, found));
+  await inTurns(sites, MAX_VISITORS, (found) => readSite(ctx, visit, found));
   save(ctx, sites.flat(), options);
 }
 
@@ -126,14 +126,19 @@ async function readSite(ctx: CourseExport, visit: VisitTool, found: Found[]) {
 
 /** Reads what a page can see; null when that isn't even what it was opened for. */
 async function readPage(page: ToolPage, opened: Found, found: Found[]): Promise<true | null> {
-  const at = await page.until((url) => {
-    const there = recordingAt(url.href);
-    return there && (there.shown || opened.id) ? there : null;
-  });
+  const at = recordingAt(page.url.href);
   if (!at) return null;
-  if (at.shown && 'recording' in at.shown) {
+  let shown = at.shown;
+  // A course's own tab.
+  const course = /\/courses\/(\d+)\/external_tools\/\d+(?:\?|$)/.exec(opened.launch)?.[1];
+  if (!shown && !opened.id && course) {
+    const folder = await at.service.courseFolder?.(page, course);
+    if (folder) shown = { folder };
+  }
+  if (!shown && !opened.id) return null;
+  if (shown && 'recording' in shown) {
     // A copied course links to the original, and the tool then shows the course's own copy.
-    const id = at.shown.recording;
+    const id = shown.recording;
     if (!opened.id || !sameRecording(opened.id, id)) opened.id = id;
     // Only now it can be clear that this is one we already have, from another place.
     const twin = found.find((f) => f !== opened && f.id && sameRecording(f.id, id));
@@ -145,8 +150,8 @@ async function readPage(page: ToolPage, opened: Found, found: Found[]): Promise<
       opened = twin;
     }
   }
-  if (at.shown && 'folder' in at.shown && at.service.list) {
-    for (const { id, url } of await at.service.list(page, at.shown.folder)) {
+  if (shown && 'folder' in shown && at.service.list) {
+    for (const { id, url } of await at.service.list(page, shown.folder)) {
       if (found.some((f) => f.id === id)) continue;
       const one = { ...empty(opened.name, opened.label, url), id };
       for (const address of [...opened.items, ...opened.pages]) one.pages.add(address);
@@ -164,7 +169,7 @@ async function readPage(page: ToolPage, opened: Found, found: Found[]): Promise<
 function save(
   ctx: CourseExport,
   found: Found[],
-  { pages, onlyNew }: { pages: boolean; onlyNew?: PreviousExport | undefined },
+  { pages, transcribe, onlyNew }: Parameters<typeof exportRecordings>[2],
 ) {
   const stems = new Set<string>();
   let bytes = 0;
@@ -203,7 +208,8 @@ function save(
     // Only videos this export fetches count: not what the settings skip or an earlier one
     // saved. A study pack has no videos, and fetches one only to write down what's said.
     const kept = !!entry && keepsFile(ctx.options, entry);
-    const transcribed = !recording.captions.length && !!entry && entry.size <= TRANSCRIBE_MAX_BYTES;
+    const transcribed =
+      transcribe && !recording.captions.length && !!entry && entry.size <= TRANSCRIBE_MAX_BYTES;
     const fetched = kept && !savedBefore(onlyNew?.files, entry) && (pages || transcribed);
     const tooMuch = fetched && bytes + entry.size > MAX_BYTES;
     const video = tooMuch ? undefined : entry;
