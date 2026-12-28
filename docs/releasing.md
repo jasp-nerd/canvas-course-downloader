@@ -26,7 +26,7 @@ The website sends people to the stores first: a hand-loaded copy doesn't update 
 | secret | `CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL`, `CHROME_SERVICE_ACCOUNT_PRIVATE_KEY` | a Google Cloud service account added in the Chrome Web Store dashboard (Account). The v1.1 API stopped working on 15 October 2026 |
 | variable | `CHROME_EXTENSION_ID` | `mmnmcnffbkcnhcjiidmdnaclpfeekiol` |
 | variable | `CHROME_PUBLISHER_ID` | the Chrome Web Store dashboard |
-| variable | `CHROME_PUBLISH_TYPE` (optional, not set) | `STAGED_PUBLISH` makes you press Publish after Google approves. Unset, Chrome publishes on approval, like Firefox and Edge |
+| variable | `CHROME_PUBLISH_TYPE` (optional) | `DEFAULT_PUBLISH`, also when it's not set: Chrome publishes on approval, like Firefox and Edge. `STAGED_PUBLISH` makes you press Publish after Google approves |
 | secret | `FIREFOX_JWT_ISSUER`, `FIREFOX_JWT_SECRET` | addons.mozilla.org › Manage API keys |
 | variable | `FIREFOX_EXTENSION_ID` | `canvas-course-downloader@jasp-nerd` |
 | secret | `EDGE_CLIENT_ID`, `EDGE_API_KEY` | Partner Center › Microsoft Edge › Publish API. The key expires (the current one on 13 January 2027): make a new one there and run `scripts/github-store-setup.sh` again |
