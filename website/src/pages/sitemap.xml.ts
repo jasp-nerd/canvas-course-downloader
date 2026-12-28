@@ -3,14 +3,14 @@ import type { APIRoute } from 'astro';
 // The pages people should find from search, each with the date its content last changed
 // (not the build date: search engines only trust lastmod when it's accurate).
 const PAGES: [string, string][] = [
-  ['/', '2026-12-26'],
+  ['/', '2026-12-28'],
   ['/download/', '2026-12-26'],
-  ['/for-teachers/', '2026-12-26'],
-  ['/how-to-download-a-canvas-course/', '2026-11-02'],
-  ['/study-with-ai/', '2026-12-26'],
+  ['/for-teachers/', '2026-12-28'],
+  ['/how-to-download-a-canvas-course/', '2026-12-28'],
+  ['/study-with-ai/', '2026-12-28'],
   ['/canvas-access-after-graduation/', '2026-12-26'],
-  ['/privacy/', '2026-12-26'],
-  ['/changelog/', '2026-10-24'],
+  ['/privacy/', '2026-12-28'],
+  ['/changelog/', '2026-12-28'],
   ['/about/', '2026-12-26'],
   ['/share/', '2026-12-26'],
 ];
